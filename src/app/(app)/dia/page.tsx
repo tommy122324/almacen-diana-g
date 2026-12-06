@@ -1,8 +1,8 @@
 "use client";
-import { useMemo, useState, useRef, useEffect } from "react";
-import { Trash2, Plus, Pencil, Check, X, BarChart3, ReceiptText } from "lucide-react";
-import { useStore, cajaAyerDe } from "@/lib/store";
-import { METODOS, METODO_LABEL, type MetodoPago, type Recibo } from "@/lib/types";
+import { useMemo, useState, useRef, useEffect, type ReactNode } from "react";
+import { Trash2, Plus, Pencil, Check, X, BarChart3, ReceiptText, LayoutGrid, List, Search, Package, ClipboardList, Sparkles } from "lucide-react";
+import { useStore, cajaAyerDe, saldoDe } from "@/lib/store";
+import { METODOS, METODO_LABEL, type MetodoPago, type Recibo, type Apartado } from "@/lib/types";
 import { formatCOP, formatFechaLarga } from "@/lib/format";
 import { hoyISO } from "@/lib/calc";
 import { avisar, confirmarEliminar, avisarFalta, avisarError } from "@/lib/alerta";
@@ -12,11 +12,31 @@ import { Card, Boton, Select, Input } from "@/components/ui";
 import { CamposRecibo, crearReciboVenta, reciboVacio, type DatosRecibo } from "@/components/CamposRecibo";
 import { ReciboModal } from "@/components/ReciboModal";
 import { DictadoVoz } from "@/components/DictadoVoz";
+import { celebrar } from "@/components/EscenasAbeja";
+import { sonar } from "@/lib/sonidos";
+import { agrupar, categoriaGasto, categoriaEntrada, COLOR_METODO, EMOJI_METODO, type Categoria } from "@/lib/categorias";
+
+const CLAVE_ORGANIZAR = "cb-dia-organizar";
 
 export default function RegistroDia() {
   const [fecha, setFecha] = useState(hoyISO());
   const [verGrafico, setVerGrafico] = useState(false);
   const [calculando, setCalculando] = useState(false);
+  // Vista organizada por categorías (se recuerda en este dispositivo)
+  const [organizado, setOrganizado] = useState(false);
+  useEffect(() => {
+    try {
+      setOrganizado(localStorage.getItem(CLAVE_ORGANIZAR) === "1");
+    } catch {}
+  }, []);
+  function alternarOrganizado() {
+    const v = !organizado;
+    setOrganizado(v);
+    sonar("pop");
+    try {
+      localStorage.setItem(CLAVE_ORGANIZAR, v ? "1" : "0");
+    } catch {}
+  }
 
   const esAdmin = useStore((s) => s.esAdmin);
   const negocioId = useStore((s) => s.negocioActivoId);
@@ -74,6 +94,14 @@ export default function RegistroDia() {
       abonos: abonosDia,
     };
   }, [ventas, gastos, entradas, cuadres, apartados, negocioId, fecha]);
+
+  const pagosApartadosHoy = useMemo(
+    () =>
+      apartados
+        .filter((a) => a.negocioId === negocioId)
+        .flatMap((a) => a.abonos.filter((ab) => ab.fecha === fecha).map((ab) => ({ ab, a }))),
+    [apartados, negocioId, fecha],
+  );
 
   const totalVentas = dia.ventas.reduce((s, v) => s + v.monto, 0);
   const totalGastos = dia.gastos.reduce((s, g) => s + g.monto, 0);
@@ -158,13 +186,29 @@ export default function RegistroDia() {
         <MiniStat label="Utilidad" value={utilidad} tone={utilidad >= 0 ? "text-stone-800" : "text-rose-600"} className="col-span-2 lg:col-span-1" />
       </div>
 
+      {/* Organizar por categorías */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-stone-500">{organizado ? "Viendo todo organizado por método y categoría." : "Viendo en el orden en que se registró."}</p>
+        <button
+          onClick={alternarOrganizado}
+          className={`group flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-semibold transition-all duration-300 active:scale-95 ${
+            organizado
+              ? "cb-brillo bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white shadow-lg shadow-fuchsia-500/30"
+              : "border border-amber-200 bg-white text-stone-700 shadow-sm hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md"
+          }`}
+        >
+          {organizado ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4 transition-transform duration-500 group-hover:rotate-90" />}
+          {organizado ? "Ver en orden" : "Organizar por categorías"}
+          {!organizado && <Sparkles className="h-3.5 w-3.5 text-amber-500" />}
+        </button>
+      </div>
+
       {/* Ventas */}
       <Card>
         <h2 className="mb-3 font-semibold text-stone-800">Ventas por método de pago</h2>
         <AgregarVenta conRecibo={esAdmin} onAdd={registrarVenta} />
-        <div className="mt-3 space-y-1">
-          {dia.ventas.length === 0 && <Vacio texto="Aún no hay ventas registradas hoy." />}
-          {dia.ventas.map((v) => (
+        {(() => {
+          const fila = (v: (typeof dia.ventas)[number]) => (
             <FilaVenta
               key={v.id}
               metodo={v.metodo}
@@ -173,17 +217,28 @@ export default function RegistroDia() {
               onEdit={(m, monto) => { editarVenta(v.id, m, monto); avisar(); }}
               onDelete={() => borrar(() => eliminarVenta(v.id))}
             />
-          ))}
-        </div>
+          );
+          if (dia.ventas.length === 0) return <div className="mt-3"><Vacio texto="Aún no hay ventas registradas hoy." /></div>;
+          if (!organizado) return <div key="l" className="cb-lista mt-3 space-y-1">{dia.ventas.map(fila)}</div>;
+          const grupos = agrupar(dia.ventas, (v) => ({ id: v.metodo, nombre: METODO_LABEL[v.metodo], emoji: EMOJI_METODO[v.metodo] ?? "💰", color: COLOR_METODO[v.metodo] ?? "from-stone-300 to-stone-400" }), (v) => v.monto);
+          return (
+            <div key="g" className="cb-lista mt-3 space-y-2">
+              {grupos.map((g) => (
+                <GrupoCategoria key={g.cat.id} cat={g.cat} total={g.total} n={g.items.length} totalGeneral={totalVentas}>
+                  {g.items.map(fila)}
+                </GrupoCategoria>
+              ))}
+            </div>
+          );
+        })()}
       </Card>
 
       {/* Gastos */}
       <Card>
         <h2 className="mb-3 font-semibold text-stone-800">Gastos</h2>
         <AgregarConcepto placeholder="¿En qué se gastó? (ej: aromáticas)" onAdd={(c, m) => { agregarGasto(fecha, c, m); avisar("Gasto agregado"); }} />
-        <div className="mt-3 space-y-1">
-          {dia.gastos.length === 0 && <Vacio texto="Sin gastos registrados hoy." />}
-          {dia.gastos.map((g) => (
+        {(() => {
+          const fila = (g: (typeof dia.gastos)[number]) => (
             <FilaConcepto
               key={g.id}
               concepto={g.concepto}
@@ -192,17 +247,27 @@ export default function RegistroDia() {
               onEdit={(c, m) => { editarGasto(g.id, c, m); avisar(); }}
               onDelete={() => borrar(() => eliminarGasto(g.id))}
             />
-          ))}
-        </div>
+          );
+          if (dia.gastos.length === 0) return <div className="mt-3"><Vacio texto="Sin gastos registrados hoy." /></div>;
+          if (!organizado) return <div key="l" className="cb-lista mt-3 space-y-1">{dia.gastos.map(fila)}</div>;
+          return (
+            <div key="g" className="cb-lista mt-3 space-y-2">
+              {agrupar(dia.gastos, (g) => categoriaGasto(g.concepto), (g) => g.monto).map((g) => (
+                <GrupoCategoria key={g.cat.id} cat={g.cat} total={g.total} n={g.items.length} totalGeneral={totalGastos}>
+                  {g.items.map(fila)}
+                </GrupoCategoria>
+              ))}
+            </div>
+          );
+        })()}
       </Card>
 
       {/* Entradas */}
       <Card>
         <h2 className="mb-3 font-semibold text-stone-800">Otras entradas de dinero</h2>
-        <AgregarConcepto placeholder="¿De qué entró? (ej: abono apartado)" onAdd={(c, m) => { agregarEntrada(fecha, c, m); avisar("Entrada agregada"); }} />
-        <div className="mt-3 space-y-1">
-          {dia.entradas.length === 0 && <Vacio texto="Sin otras entradas hoy." />}
-          {dia.entradas.map((e) => (
+        <AgregarEntrada fecha={fecha} onOtra={(c, m) => { agregarEntrada(fecha, c, m); avisar("Entrada agregada"); }} />
+        {(() => {
+          const fila = (e: (typeof dia.entradas)[number]) => (
             <FilaConcepto
               key={e.id}
               concepto={e.concepto}
@@ -211,8 +276,38 @@ export default function RegistroDia() {
               onEdit={(c, m) => { editarEntrada(e.id, c, m); avisar(); }}
               onDelete={() => borrar(() => eliminarEntrada(e.id))}
             />
-          ))}
-        </div>
+          );
+          if (dia.entradas.length === 0) return <div className="mt-3"><Vacio texto="Sin otras entradas hoy." /></div>;
+          if (!organizado) return <div key="l" className="cb-lista mt-3 space-y-1">{dia.entradas.map(fila)}</div>;
+          return (
+            <div key="g" className="cb-lista mt-3 space-y-2">
+              {agrupar(dia.entradas, (e) => categoriaEntrada(e.concepto), (e) => e.monto).map((g) => (
+                <GrupoCategoria key={g.cat.id} cat={g.cat} total={g.total} n={g.items.length} totalGeneral={totalEntradas}>
+                  {g.items.map(fila)}
+                </GrupoCategoria>
+              ))}
+            </div>
+          );
+        })()}
+        {pagosApartadosHoy.length > 0 && (
+          <div className="mt-4 rounded-2xl border border-amber-100 bg-amber-50/40 p-3">
+            <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-amber-800">
+              <span className="flex items-center gap-1.5"><Package className="h-3.5 w-3.5" /> Pagos de apartados y pedidos hoy</span>
+              <span className="tabular-nums">{formatCOP(totalAbonos)}</span>
+            </div>
+            <div className="cb-lista space-y-0.5">
+              {pagosApartadosHoy.map(({ ab, a }) => (
+                <div key={ab.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm">
+                  {a.tipo === "pedido" ? <ClipboardList className="h-3.5 w-3.5 shrink-0 text-sky-500" /> : <Package className="h-3.5 w-3.5 shrink-0 text-amber-500" />}
+                  <span className="min-w-0 flex-1 truncate text-stone-700">
+                    {a.cliente} <span className="text-xs text-stone-400">· {METODO_LABEL[ab.metodo ?? "efectivo"]}{saldoDe(a) === 0 ? " · pagado ✓" : ""}</span>
+                  </span>
+                  <span className="font-medium tabular-nums text-stone-800">{formatCOP(ab.monto)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* Cuadre de caja (solo admin) */}
@@ -525,6 +620,254 @@ function AgregarConcepto({ placeholder, onAdd }: { placeholder: string; onAdd: (
       <Boton onClick={add}>
         <Plus className="h-4 w-4" /> Agregar
       </Boton>
+    </div>
+  );
+}
+
+/** Encabezado de un grupo (método o categoría) con barra de participación animada. */
+function GrupoCategoria({ cat, total, n, totalGeneral, children }: { cat: Categoria; total: number; n: number; totalGeneral: number; children: ReactNode }) {
+  const pct = totalGeneral ? (total / totalGeneral) * 100 : 0;
+  return (
+    <div className="overflow-hidden rounded-2xl border border-stone-100 bg-white shadow-[0_1px_2px_rgba(120,53,15,0.04)]">
+      <div className="flex items-center gap-3 bg-gradient-to-r from-[#fffaf2] to-white px-3 py-2.5">
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${cat.color} text-base shadow-sm`}>{cat.emoji}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="truncate font-semibold text-stone-800">{cat.nombre}</span>
+            <span className="font-bold tabular-nums text-stone-800">{formatCOP(total)}</span>
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100">
+              <div className={`cb-barra h-full rounded-full bg-gradient-to-r ${cat.color}`} style={{ width: `${pct}%` }} />
+            </div>
+            <span className="shrink-0 text-[11px] tabular-nums text-stone-400">
+              {n} · {pct.toFixed(0)}%
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="border-t border-stone-100 px-1 py-1">{children}</div>
+    </div>
+  );
+}
+
+const soloDig = (t: string) => t.replace(/\D/g, "");
+const esSoloNumero = (q: string) => {
+  const d = soloDig(q);
+  return d.length > 0 && d.length === q.replace(/[\s.$,]/g, "").length;
+};
+
+/** "Otras entradas": entrada normal o pago de un apartado/pedido (abono, sin duplicar). */
+function AgregarEntrada({ fecha, onOtra }: { fecha: string; onOtra: (c: string, m: number) => void }) {
+  const [modo, setModo] = useState<"otra" | "apartado">("otra");
+  return (
+    <div className="space-y-3">
+      <div className="relative grid grid-cols-2 rounded-2xl bg-stone-100/80 p-1 text-sm font-semibold">
+        <span
+          className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-xl bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+          style={{ transform: modo === "apartado" ? "translateX(100%)" : "none" }}
+        />
+        <button onClick={() => setModo("otra")} className={`relative z-10 rounded-xl py-2 transition-colors ${modo === "otra" ? "text-stone-800" : "text-stone-500"}`}>
+          💵 Otra entrada
+        </button>
+        <button
+          onClick={() => {
+            setModo("apartado");
+            sonar("pop");
+          }}
+          className={`relative z-10 rounded-xl py-2 transition-colors ${modo === "apartado" ? "text-amber-700" : "text-stone-500"}`}
+        >
+          📦 Pago de apartado
+        </button>
+      </div>
+      <div key={modo} className="cb-aparecer">
+        {modo === "otra" ? <AgregarConcepto placeholder="¿De qué entró? (ej: préstamo, base)" onAdd={onOtra} /> : <PagoApartado fecha={fecha} />}
+      </div>
+    </div>
+  );
+}
+
+function PagoApartado({ fecha }: { fecha: string }) {
+  const negocioId = useStore((s) => s.negocioActivoId);
+  const apartados = useStore((s) => s.apartados);
+  const abonar = useStore((s) => s.abonarApartado);
+  const agregarApartado = useStore((s) => s.agregarApartado);
+  const [busqueda, setBusqueda] = useState("");
+  const [sel, setSel] = useState<Apartado | null>(null);
+  const [monto, setMonto] = useState(0);
+  const [metodo, setMetodo] = useState<MetodoPago>("efectivo");
+  const [nuevo, setNuevo] = useState(false);
+  const [nCliente, setNCliente] = useState("");
+  const [nDesc, setNDesc] = useState("");
+  const [nValor, setNValor] = useState(0);
+  const [nTipo, setNTipo] = useState<"apartado" | "pedido">("apartado");
+
+  const pendientes = useMemo(
+    () => apartados.filter((a) => a.negocioId === negocioId && saldoDe(a) > 0).sort((a, b) => b.fecha.localeCompare(a.fecha)),
+    [apartados, negocioId],
+  );
+  const resultados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    if (!q) return pendientes.slice(0, 5);
+    const dig = soloDig(q);
+    return pendientes
+      .filter((a) =>
+        esSoloNumero(q)
+          ? String(saldoDe(a)).includes(dig) || String(a.valorTotal).includes(dig) || soloDig(a.telefono).includes(dig)
+          : a.cliente.toLowerCase().includes(q) || a.descripcion.toLowerCase().includes(q),
+      )
+      .slice(0, 8);
+  }, [pendientes, busqueda]);
+
+  function elegir(a: Apartado) {
+    setSel(a);
+    setMonto(saldoDe(a));
+    setMetodo("efectivo");
+    sonar("pop");
+  }
+
+  function pagar() {
+    if (!sel) return;
+    if (monto <= 0) return avisarFalta("Escribe cuánto pagó.");
+    const saldo = saldoDe(sel);
+    if (monto > saldo) return avisarFalta(`El pago no puede ser mayor al saldo (${formatCOP(saldo)}).`);
+    abonar(sel.id, fecha, monto, metodo);
+    if (monto >= saldo) {
+      celebrar({ tipo: "pagado", emoji: "💰", titulo: `¡${sel.tipo === "pedido" ? "Pedido" : "Apartado"} pagado completo!`, mensaje: `${sel.cliente} terminó de pagar.` });
+    } else avisar(`Abono registrado · queda ${formatCOP(saldo - monto)}`);
+    setSel(null);
+    setBusqueda("");
+    setMonto(0);
+  }
+
+  function abrirNuevo() {
+    const q = busqueda.trim();
+    if (esSoloNumero(q)) {
+      setNValor(Number(soloDig(q)));
+      setNCliente("");
+    } else {
+      setNCliente(q);
+      setNValor(0);
+    }
+    setNuevo(true);
+  }
+
+  async function crearPagado() {
+    if (!nCliente.trim()) return avisarFalta("Escribe el nombre del cliente.");
+    if (nValor <= 0) return avisarFalta("Escribe el valor.");
+    await agregarApartado({ tipo: nTipo, descripcion: nDesc, fecha, cliente: nCliente, telefono: "", valorTotal: nValor, abonoInicial: nValor, metodoInicial: metodo });
+    celebrar({ tipo: "pagado", emoji: "💰", titulo: `¡${nTipo === "pedido" ? "Pedido" : "Apartado"} registrado y pagado!`, mensaje: `${nCliente.trim()} · ${formatCOP(nValor)}` });
+    setNuevo(false);
+    setBusqueda("");
+    setNCliente("");
+    setNDesc("");
+    setNValor(0);
+  }
+
+  const selectMetodo = (
+    <Select value={metodo} onChange={(e) => setMetodo(e.target.value as MetodoPago)} className="sm:w-44">
+      {METODOS.map((m) => (
+        <option key={m} value={m}>
+          {METODO_LABEL[m]}
+        </option>
+      ))}
+    </Select>
+  );
+
+  if (nuevo) {
+    return (
+      <div className="cb-aparecer space-y-3 rounded-2xl border border-amber-200 bg-[#fffaf2] p-3">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold text-stone-800">Nuevo, ya pagado</span>
+          <button onClick={() => setNuevo(false)} className="rounded-lg p-1 text-stone-400 hover:bg-stone-100" aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex gap-1 text-xs font-semibold">
+          {(["apartado", "pedido"] as const).map((x) => (
+            <button key={x} onClick={() => setNTipo(x)} className={`rounded-full px-3 py-1 transition ${nTipo === x ? "bg-amber-500 text-white" : "bg-white text-stone-500 ring-1 ring-stone-200"}`}>
+              {x === "apartado" ? "Apartado" : "Pedido"}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Input value={nCliente} onChange={(e) => setNCliente(e.target.value)} placeholder="Nombre del cliente" />
+          <Input value={nDesc} onChange={(e) => setNDesc(e.target.value)} placeholder="¿Qué se llevó? (opcional)" />
+          <MoneyInput value={nValor} onChange={setNValor} placeholder="Valor" />
+          {selectMetodo}
+        </div>
+        <Boton onClick={crearPagado} className="w-full">
+          <Check className="h-4 w-4" /> Guardar como pagado
+        </Boton>
+        <p className="text-center text-[11px] text-stone-400">Queda como {nTipo} completado: se suma en Abonos (no se duplica en entradas).</p>
+      </div>
+    );
+  }
+
+  if (sel) {
+    const saldo = saldoDe(sel);
+    return (
+      <div className="cb-aparecer space-y-3 rounded-2xl border border-amber-200 bg-[#fffaf2] p-3">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
+            {sel.tipo === "pedido" ? <ClipboardList className="h-5 w-5" /> : <Package className="h-5 w-5" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold text-stone-800">{sel.cliente}</div>
+            {sel.descripcion && <div className="truncate text-xs text-stone-500">{sel.descripcion}</div>}
+            <div className="mt-0.5 text-xs text-stone-500">
+              Valor {formatCOP(sel.valorTotal)} · Saldo <b className="text-rose-600">{formatCOP(saldo)}</b>
+            </div>
+          </div>
+          <button onClick={() => setSel(null)} className="rounded-lg p-1 text-stone-400 hover:bg-stone-100" aria-label="Cambiar">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <MoneyInput value={monto} onChange={setMonto} onEnter={pagar} className="flex-1" autoFocus />
+          {selectMetodo}
+          <Boton onClick={pagar}>
+            <Check className="h-4 w-4" /> {monto >= saldo ? "Pagar todo" : "Abonar"}
+          </Boton>
+        </div>
+        {monto < saldo && monto > 0 && <p className="text-[11px] text-stone-500">Quedaría debiendo {formatCOP(saldo - monto)}.</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+        <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Busca por nombre del cliente o por valor…" className="pl-9" />
+      </div>
+      <div key={busqueda.trim() ? "r" : "u"} className="cb-lista space-y-1">
+        {!busqueda.trim() && pendientes.length > 0 && <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-stone-400">Últimos pendientes</p>}
+        {resultados.map((a) => (
+          <button
+            key={a.id}
+            onClick={() => elegir(a)}
+            className="flex w-full items-center gap-3 rounded-xl border border-stone-100 bg-white px-3 py-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-md active:scale-[0.99]"
+          >
+            {a.tipo === "pedido" ? <ClipboardList className="h-4 w-4 shrink-0 text-sky-500" /> : <Package className="h-4 w-4 shrink-0 text-amber-500" />}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-stone-800">{a.cliente}</span>
+              {a.descripcion && <span className="block truncate text-xs text-stone-500">{a.descripcion}</span>}
+            </span>
+            <span className="text-right">
+              <span className="block text-[10px] uppercase text-stone-400">Saldo</span>
+              <span className="block text-sm font-bold tabular-nums text-rose-600">{formatCOP(saldoDe(a))}</span>
+            </span>
+          </button>
+        ))}
+        {busqueda.trim() && resultados.length === 0 && <p className="px-1 py-1 text-sm text-stone-400">No se encontró un apartado pendiente con eso.</p>}
+      </div>
+      <button
+        onClick={abrirNuevo}
+        className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-amber-200 px-3 py-2.5 text-sm font-semibold text-amber-700 transition hover:border-amber-300 hover:bg-amber-50"
+      >
+        <Plus className="h-4 w-4" /> {busqueda.trim() && resultados.length === 0 ? "No está: registrarlo nuevo ya pagado" : "Registrar uno nuevo ya pagado"}
+      </button>
     </div>
   );
 }

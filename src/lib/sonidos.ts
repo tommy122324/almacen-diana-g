@@ -1,7 +1,7 @@
 "use client";
 // ─── Sonidos de la app (sintetizados con Web Audio: sin archivos, no pesan nada) ───
 
-export type Sonido = "entrada" | "salida" | "guino" | "logro" | "meta" | "moneda";
+export type Sonido = "entrada" | "salida" | "guino" | "logro" | "meta" | "moneda" | "pop" | "ok" | "error" | "aviso" | "whoosh" | "brillo";
 
 const CLAVE = "cb-sonidos";
 let ctx: AudioContext | null = null;
@@ -84,6 +84,36 @@ function zumbido(c: AudioContext, t0: number, dur: number, vol = 0.035, desde = 
   lfo.stop(t0 + dur + 0.05);
 }
 
+/** Soplido (ruido filtrado que barre de grave a agudo): sensación de vuelo rápido. */
+let ruido: AudioBuffer | null = null;
+function whoosh(c: AudioContext, t0: number, dur = 0.55, vol = 0.06, desde = 300, hasta = 2600) {
+  if (!ruido) {
+    ruido = c.createBuffer(1, c.sampleRate * 1, c.sampleRate);
+    const d = ruido.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = c.createBufferSource();
+  src.buffer = ruido;
+  const bp = c.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.Q.value = 1.4;
+  bp.frequency.setValueAtTime(desde, t0);
+  bp.frequency.exponentialRampToValueAtTime(hasta, t0 + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + dur * 0.4);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(bp).connect(g).connect(maestro!);
+  src.start(t0);
+  src.stop(t0 + dur + 0.05);
+}
+
+/** Destellos agudos (escala pentatónica) — "brillo mágico". */
+function destellos(c: AudioContext, t0: number, n = 7, vol = 0.035) {
+  const escala = [2093, 2349, 2637, 3136, 3520, 4186];
+  for (let i = 0; i < n; i++) nota(c, escala[(i * 3 + 1) % escala.length], t0 + i * 0.055, 0.22, vol, "sine");
+}
+
 export function sonar(s: Sonido) {
   if (!sonidosActivos()) return;
   const c = audio();
@@ -92,15 +122,40 @@ export function sonar(s: Sonido) {
   try {
     switch (s) {
       case "entrada":
-        zumbido(c, t, 1.5, 0.035, 170, 240);
-        [1047, 1319, 1568, 2093].forEach((f, i) => nota(c, f, t + 1.55 + i * 0.08, 0.6, 0.1));
+        // Vuelo (2,3 s) con un "acercamiento" y llegada con acorde + destellos
+        zumbido(c, t, 1.2, 0.03, 160, 260);
+        zumbido(c, t + 1.1, 1.25, 0.035, 260, 200);
+        whoosh(c, t + 1.7, 0.6, 0.035, 500, 3200);
+        [1047, 1319, 1568, 2093].forEach((f, i) => nota(c, f, t + 2.3 + i * 0.07, 0.7, 0.09));
+        destellos(c, t + 2.45, 7, 0.03);
         break;
       case "guino":
         nota(c, 1700, t, 0.12, 0.07, "sine", 2600);
         break;
       case "salida":
-        [1568, 1319, 1047, 784].forEach((f, i) => nota(c, f, t + i * 0.11, 0.55, 0.1));
-        zumbido(c, t + 0.9, 1.2, 0.03, 240, 140);
+        [1568, 1319, 1047, 784].forEach((f, i) => nota(c, f, t + i * 0.11, 0.55, 0.09));
+        break;
+      case "whoosh":
+        whoosh(c, t, 0.5, 0.06);
+        zumbido(c, t, 0.7, 0.025, 240, 320);
+        break;
+      case "brillo":
+        destellos(c, t, 8, 0.035);
+        break;
+      case "pop":
+        nota(c, 620, t, 0.07, 0.07, "sine", 980);
+        break;
+      case "ok":
+        nota(c, 880, t, 0.08, 0.045);
+        nota(c, 1320, t + 0.07, 0.18, 0.045);
+        break;
+      case "aviso":
+        nota(c, 740, t, 0.09, 0.05);
+        nota(c, 587, t + 0.1, 0.16, 0.05);
+        break;
+      case "error":
+        nota(c, 330, t, 0.16, 0.07, "triangle", 260);
+        nota(c, 262, t + 0.15, 0.26, 0.07, "triangle", 196);
         break;
       case "moneda":
         nota(c, 988, t, 0.09, 0.09, "square");

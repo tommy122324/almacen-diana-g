@@ -4,7 +4,7 @@ import { FileSpreadsheet, FileText, Check } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { METODOS, METODO_LABEL, type MetodoPago } from "@/lib/types";
 import { formatCOP, formatFechaCorta } from "@/lib/format";
-import { periodoDe, filtrar, resumen, serieDiaria, abonosEnPeriodo, type Periodo } from "@/lib/calc";
+import { hoyISO, periodoDe, filtrar, resumen, serieDiaria, abonosEnPeriodo, type Periodo } from "@/lib/calc";
 import { exportarExcel, exportarPDF } from "@/lib/export";
 import { Card, Boton, Input } from "@/components/ui";
 import { VentasBarChart } from "@/components/Charts";
@@ -45,7 +45,7 @@ export default function Reportes() {
     const g = [...gDiarios, ...gMensuales];
     const e = incluirEntradas ? filtrar(entradas, negocioId, periodo) : [];
     const ab = incluirAbonos ? abonosEnPeriodo(apartados, negocioId, periodo) : 0;
-    return { v, g, e, r: resumen(v, g, e, ab), serie: serieDiaria(v, g, e, periodo) };
+    return { v, g, e, r: resumen(v, g, e, ab), serie: serieDiaria(v, g, e, periodo).filter((d) => d.fecha <= hoyISO()) }; // sin días futuros: el gráfico no queda apretado
   }, [ventas, gastos, gastosMensuales, entradas, apartados, negocioId, periodo, metodosSel, incluirGastos, incluirEntradas, incluirAbonos]);
 
   function elegir(tipo: "mes" | "semana" | "dia", label: string) {
