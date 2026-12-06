@@ -424,9 +424,14 @@ function mRecibo(r: Row): Recibo {
 
 /** Nombres de quienes han atendido (para sugerir en "¿Quién atendió?"). */
 export async function atendieronRecibos(negocioId: string): Promise<string[]> {
-  const { data, error } = await db().from("recibos").select("atendio").eq("negocio_id", negocioId).neq("atendio", "").limit(1000);
-  if (error) return [];
-  return [...new Set((data ?? []).map((r) => s(r.atendio).trim()).filter(Boolean))];
+  try {
+    const data = await todasLasFilas<Row>((a, b) =>
+      db().from("recibos").select("atendio").eq("negocio_id", negocioId).neq("atendio", "").order("id").range(a, b),
+    );
+    return [...new Set(data.map((r) => s(r.atendio).trim()).filter(Boolean))];
+  } catch {
+    return [];
+  }
 }
 
 /** Crea el recibo (número consecutivo asignado por el servidor). Requiere internet. */
@@ -489,29 +494,37 @@ export async function sincronizarReciboApartado(
 }
 
 export async function listarRecibos(negocioId: string, desde: string, hasta: string): Promise<Recibo[]> {
-  const { data, error } = await db()
-    .from("recibos")
-    .select("*")
-    .eq("negocio_id", negocioId)
-    .gte("fecha", desde)
-    .lte("fecha", hasta)
-    .order("numero", { ascending: false })
-    .limit(2000);
-  if (error) throw error;
-  return (data ?? []).map(mRecibo);
+  const data = await todasLasFilas<Row>((a, b) =>
+    db()
+      .from("recibos")
+      .select("*")
+      .eq("negocio_id", negocioId)
+      .gte("fecha", desde)
+      .lte("fecha", hasta)
+      .order("numero", { ascending: false })
+      .order("id")
+      .range(a, b),
+  );
+  return data.map(mRecibo);
 }
 
 /** Clientes que ya tienen recibo (para autocompletar nombre por número). */
 export async function clientesRecibos(negocioId: string): Promise<{ telefono: string; cliente: string }[]> {
-  const { data, error } = await db()
-    .from("recibos")
-    .select("telefono, cliente")
-    .eq("negocio_id", negocioId)
-    .neq("telefono", "")
-    .order("creado_en", { ascending: false })
-    .limit(1000);
-  if (error) return [];
-  return (data ?? []).map((r) => ({ telefono: s(r.telefono), cliente: s(r.cliente) }));
+  try {
+    const data = await todasLasFilas<Row>((a, b) =>
+      db()
+        .from("recibos")
+        .select("telefono, cliente")
+        .eq("negocio_id", negocioId)
+        .neq("telefono", "")
+        .order("creado_en", { ascending: false })
+        .order("id")
+        .range(a, b),
+    );
+    return data.map((r) => ({ telefono: s(r.telefono), cliente: s(r.cliente) }));
+  } catch {
+    return [];
+  }
 }
 
 export async function marcarReclamoRecibo(id: string, reclamo: string | null): Promise<void> {
@@ -533,15 +546,17 @@ export async function editarRecibo(
 
 /** Recibos ya calificados por el cliente (más recientes primero). */
 export async function listarCalificaciones(negocioId: string): Promise<Recibo[]> {
-  const { data, error } = await db()
-    .from("recibos")
-    .select("*")
-    .eq("negocio_id", negocioId)
-    .not("calificacion", "is", null)
-    .order("calificado_en", { ascending: false })
-    .limit(1000);
-  if (error) throw error;
-  return (data ?? []).map(mRecibo);
+  const data = await todasLasFilas<Row>((a, b) =>
+    db()
+      .from("recibos")
+      .select("*")
+      .eq("negocio_id", negocioId)
+      .not("calificacion", "is", null)
+      .order("calificado_en", { ascending: false })
+      .order("id")
+      .range(a, b),
+  );
+  return data.map(mRecibo);
 }
 
 export async function eliminarRecibo(id: string): Promise<void> {
