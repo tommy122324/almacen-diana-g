@@ -211,13 +211,10 @@ export interface Movimientos {
 export async function cargarBase(negocioId: string): Promise<Base> {
   const c = db();
   const [apartados, metas, cuadres] = await Promise.all([
-    c.from("apartados").select("*, abonos(*)").eq("negocio_id", negocioId),
-    c.from("metas").select("*").eq("negocio_id", negocioId),
-    c.from("cuadres").select("*").eq("negocio_id", negocioId),
+    todasLasFilas<Row>((a, b) => c.from("apartados").select("*, abonos(*)").eq("negocio_id", negocioId).order("id").range(a, b)),
+    todasLasFilas<Row>((a, b) => c.from("metas").select("*").eq("negocio_id", negocioId).order("id").range(a, b)),
+    todasLasFilas<Row>((a, b) => c.from("cuadres").select("*").eq("negocio_id", negocioId).order("id").range(a, b)),
   ]);
-  for (const r of [apartados, metas, cuadres]) {
-    if (r.error) throw r.error;
-  }
   // Gastos mensuales: tolerante a que la tabla aún no exista (no rompe la carga).
   let gastosMensuales: GastoMensual[] = [];
   try {
@@ -227,24 +224,38 @@ export async function cargarBase(negocioId: string): Promise<Base> {
     /* la tabla aún no se ha creado */
   }
   return {
-    apartados: (apartados.data ?? []).map(mApartado),
-    metas: (metas.data ?? []).map(mMeta),
-    cuadres: (cuadres.data ?? []).map(mCuadre),
+    apartados: apartados.map(mApartado),
+    metas: metas.map(mMeta),
+    cuadres: cuadres.map(mCuadre),
     gastosMensuales,
   };
 }
 
+// Supabase devuelve como máximo 1000 filas por consulta: se pide por páginas
+// (ordenadas) para que nunca se queden registros sin cargar.
+const PAGINA = 1000;
+async function todasLasFilas<T>(pedir: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const filas: T[] = [];
+  for (let i = 0; ; i++) {
+    const { data, error } = await pedir(i * PAGINA, i * PAGINA + PAGINA - 1);
+    if (error) throw error;
+    const d = data ?? [];
+    filas.push(...d);
+    if (d.length < PAGINA) return filas;
+  }
+}
+
 export async function cargarMovimientos(negocioId: string, desde: string, hasta: string): Promise<Movimientos> {
   const c = db();
-  const rango = (t: string) => c.from(t).select("*").eq("negocio_id", negocioId).gte("fecha", desde).lte("fecha", hasta);
+  const rango = (t: string) =>
+    todasLasFilas<Row>((a, b) =>
+      c.from(t).select("*").eq("negocio_id", negocioId).gte("fecha", desde).lte("fecha", hasta).order("fecha").order("id").range(a, b),
+    );
   const [ventas, gastos, entradas] = await Promise.all([rango("ventas"), rango("gastos"), rango("entradas")]);
-  for (const r of [ventas, gastos, entradas]) {
-    if (r.error) throw r.error;
-  }
   return {
-    ventas: (ventas.data ?? []).map(mVenta),
-    gastos: (gastos.data ?? []).map(mGasto),
-    entradas: (entradas.data ?? []).map(mEntrada),
+    ventas: ventas.map(mVenta),
+    gastos: gastos.map(mGasto),
+    entradas: entradas.map(mEntrada),
   };
 }
 
