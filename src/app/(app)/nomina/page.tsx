@@ -24,10 +24,48 @@ import { exportarNominaPDF } from "@/lib/export";
 import { Card, Boton, Input, StatCard, Select, Chip } from "@/components/ui";
 import { MoneyInput } from "@/components/MoneyInput";
 import { FirmaPad } from "@/components/FirmaPad";
+import { NominaDias } from "@/components/NominaDias";
+import { sonar } from "@/lib/sonidos";
 
 export default function Nomina() {
   const esAdmin = useStore((s) => s.esAdmin);
-  return esAdmin ? <NominaAdmin /> : <MiEntrada />;
+  return esAdmin ? <NominaConPestanas /> : <MiEntrada />;
+}
+
+/* ─── Admin: pestañas (la nómina por horas queda igual que antes) ─── */
+function NominaConPestanas() {
+  const [tab, setTab] = useState<"dias" | "horas">("dias");
+  useEffect(() => {
+    try {
+      const t = localStorage.getItem("cb-nomina-tab");
+      if (t === "dias" || t === "horas") setTab(t);
+    } catch {}
+  }, []);
+  function cambiar(t: "dias" | "horas") {
+    if (t === tab) return;
+    setTab(t);
+    sonar("pop");
+    try {
+      localStorage.setItem("cb-nomina-tab", t);
+    } catch {}
+  }
+  return (
+    <div className="space-y-5">
+      <h1 className="text-2xl font-bold text-stone-800">Nómina</h1>
+      <div className="relative grid max-w-md grid-cols-2 rounded-2xl bg-amber-100/60 p-1 text-sm font-semibold">
+        <span
+          className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${tab === "horas" ? "translate-x-full" : ""}`}
+        />
+        <button onClick={() => cambiar("dias")} className={`relative z-10 rounded-xl py-2 transition-colors ${tab === "dias" ? "text-amber-800" : "text-stone-500"}`}>
+          📅 Días trabajados
+        </button>
+        <button onClick={() => cambiar("horas")} className={`relative z-10 rounded-xl py-2 transition-colors ${tab === "horas" ? "text-amber-800" : "text-stone-500"}`}>
+          ⏱️ Registro de entrada
+        </button>
+      </div>
+      <div key={tab} className="cb-aparecer">{tab === "dias" ? <NominaDias /> : <NominaAdmin embebido />}</div>
+    </div>
+  );
 }
 
 /* ─── Empleado: registrar entrada ─── */
@@ -142,7 +180,7 @@ function rangoMes(am: string) {
   return { desde: `${am}-01`, hasta: `${am}-${String(ult).padStart(2, "0")}` };
 }
 
-function NominaAdmin() {
+function NominaAdmin({ embebido = false }: { embebido?: boolean }) {
   const negocioId = useStore((s) => s.negocioActivoId);
   const negocios = useStore((s) => s.negocios);
   const salario = useStore((s) => s.config.salarioMinimo); // reactivo: cambia al instante
@@ -289,7 +327,7 @@ function NominaAdmin() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-stone-800">Nómina</h1>
+      {!embebido && <h1 className="text-2xl font-bold text-stone-800">Nómina</h1>}
 
       {empleados.length === 0 ? (
         <Card><p className="text-sm text-stone-400">Aún no hay colaboradores. Créalos en Ajustes → Usuarios.</p></Card>

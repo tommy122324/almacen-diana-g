@@ -11,6 +11,7 @@ import { Card, Boton, Input, Field, inputCls } from "@/components/ui";
 import { POLITICA_RECIBO_DEFECTO } from "@/lib/types";
 import { MoneyInput } from "@/components/MoneyInput";
 import { GestionUsuarios } from "@/components/GestionUsuarios";
+import { ValorDiaNomina } from "@/components/NominaDias";
 
 export default function Ajustes() {
   const esAdmin = useStore((s) => s.esAdmin);
@@ -50,6 +51,8 @@ export default function Ajustes() {
       </div>
 
       <GestionUsuarios />
+
+      <ValorDiaNomina />
 
       {/* WhatsApp del almacén */}
       <Card>

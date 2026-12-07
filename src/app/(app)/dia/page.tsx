@@ -95,6 +95,53 @@ export default function RegistroDia() {
     };
   }, [ventas, gastos, entradas, cuadres, apartados, negocioId, fecha]);
 
+  // Revisar vales: subrayado TEMPORAL de ventas ya comprobadas (no cambia las ventas)
+  const claveRevision = `cb-revisar-${negocioId}-${fecha}`;
+  const [revisando, setRevisando] = useState(false);
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      const g = localStorage.getItem(claveRevision);
+      setRevisando(g !== null);
+      setMarcadas(new Set(g ? (JSON.parse(g) as string[]) : []));
+    } catch {
+      setRevisando(false);
+      setMarcadas(new Set());
+    }
+  }, [claveRevision]);
+  function guardarRevision(s: Set<string>) {
+    try {
+      localStorage.setItem(claveRevision, JSON.stringify([...s]));
+    } catch {}
+  }
+  function alternarRevision() {
+    if (revisando) {
+      try {
+        localStorage.removeItem(claveRevision);
+      } catch {}
+      setRevisando(false);
+      setMarcadas(new Set());
+      sonar("whoosh");
+    } else {
+      setRevisando(true);
+      setMarcadas(new Set());
+      guardarRevision(new Set());
+      sonar("pop");
+    }
+  }
+  function marcarVenta(id: string) {
+    const s = new Set(marcadas);
+    if (s.has(id)) s.delete(id);
+    else s.add(id);
+    setMarcadas(s);
+    guardarRevision(s);
+    const todas = dia.ventas.length > 0 && dia.ventas.every((v) => s.has(v.id));
+    if (todas && s.has(id)) {
+      sonar("brillo");
+      avisar("¡Todas las ventas revisadas! ✓");
+    } else sonar(s.has(id) ? "pop" : "aviso");
+  }
+
   const pagosApartadosHoy = useMemo(
     () =>
       apartados
@@ -205,7 +252,47 @@ export default function RegistroDia() {
 
       {/* Ventas */}
       <Card>
-        <h2 className="mb-3 font-semibold text-stone-800">Ventas por método de pago</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-stone-800">Ventas por método de pago</h2>
+          <button
+            role="switch"
+            aria-checked={revisando}
+            onClick={alternarRevision}
+            className={`flex items-center gap-2 rounded-full py-1 pl-3 pr-1 text-xs font-semibold transition-all duration-300 active:scale-95 ${
+              revisando ? "bg-lime-100 text-lime-800 ring-1 ring-lime-300" : "bg-stone-100 text-stone-600 hover:bg-amber-50"
+            }`}
+          >
+            🖍️ Revisar vales
+            <span className={`relative h-5 w-9 rounded-full transition-colors duration-300 ${revisando ? "bg-lime-500" : "bg-stone-300"}`}>
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all duration-300 ${revisando ? "left-[18px]" : "left-0.5"}`} />
+            </span>
+          </button>
+        </div>
+        {revisando && (() => {
+          const ok = dia.ventas.filter((v) => marcadas.has(v.id));
+          const suma = ok.reduce((t, v) => t + v.monto, 0);
+          const pct = dia.ventas.length ? Math.round((ok.length / dia.ventas.length) * 100) : 0;
+          const listo = dia.ventas.length > 0 && ok.length === dia.ventas.length;
+          return (
+            <div className={`cb-aparecer mb-3 rounded-2xl border p-3 text-sm transition-colors duration-500 ${listo ? "border-emerald-200 bg-emerald-50" : "border-lime-200 bg-lime-50/60"}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={listo ? "font-semibold text-emerald-700" : "text-lime-900"}>
+                  {listo ? "✅ ¡Todo cuadra con los vales!" : "Toca cada venta cuando la compares con su vale."}
+                </span>
+                <button onClick={alternarRevision} className="rounded-lg px-2 py-1 text-xs font-semibold text-stone-500 hover:bg-white hover:text-rose-600">
+                  Quitar subrayado
+                </button>
+              </div>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+                <div className="h-full rounded-full bg-gradient-to-r from-yellow-300 to-lime-400 transition-all duration-500" style={{ width: `${pct}%` }} />
+              </div>
+              <div className="mt-1.5 flex justify-between text-xs text-stone-500">
+                <span>{ok.length} de {dia.ventas.length} revisadas</span>
+                <span className="tabular-nums">{formatCOP(suma)} de {formatCOP(totalVentas)}</span>
+              </div>
+            </div>
+          );
+        })()}
         <AgregarVenta conRecibo={esAdmin} onAdd={registrarVenta} />
         {(() => {
           const fila = (v: (typeof dia.ventas)[number]) => (
@@ -214,6 +301,9 @@ export default function RegistroDia() {
               metodo={v.metodo}
               monto={v.monto}
               puedeEditar={esAdmin}
+              revisando={revisando}
+              marcada={marcadas.has(v.id)}
+              onMarcar={() => marcarVenta(v.id)}
               onEdit={(m, monto) => { editarVenta(v.id, m, monto); avisar(); }}
               onDelete={() => borrar(() => eliminarVenta(v.id))}
             />
@@ -453,12 +543,18 @@ function FilaVenta({
   metodo,
   monto,
   puedeEditar,
+  revisando = false,
+  marcada = false,
+  onMarcar,
   onEdit,
   onDelete,
 }: {
   metodo: MetodoPago;
   monto: number;
   puedeEditar: boolean;
+  revisando?: boolean;
+  marcada?: boolean;
+  onMarcar?: () => void;
   onEdit: (m: MetodoPago, monto: number) => void;
   onDelete: () => void;
 }) {
@@ -483,13 +579,23 @@ function FilaVenta({
     );
   }
   return (
-    <div className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-stone-50">
-      <span className="flex-1 text-stone-700">{METODO_LABEL[metodo]}</span>
-      <span className="tabular-nums font-medium text-stone-800">{formatCOP(monto)}</span>
+    <div
+      onClick={revisando ? onMarcar : undefined}
+      className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${
+        revisando ? `cb-resaltado cursor-pointer select-none ${marcada ? "cb-resaltado-on" : "hover:bg-lime-50"}` : "hover:bg-stone-50"
+      }`}
+    >
+      {revisando && (
+        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-all duration-300 ${marcada ? "scale-110 border-lime-500 bg-lime-500 text-white" : "border-stone-300 bg-white"}`}>
+          {marcada && <Check className="cb-pop h-3.5 w-3.5" />}
+        </span>
+      )}
+      <span className={`flex-1 text-stone-700 ${marcada ? "cb-subrayado" : ""}`}>{METODO_LABEL[metodo]}</span>
+      <span className={`tabular-nums font-medium text-stone-800 ${marcada ? "cb-subrayado" : ""}`}>{formatCOP(monto)}</span>
       {puedeEditar && (
         <>
-          <button onClick={() => setEditando(true)} className="text-stone-300 hover:text-amber-600"><Pencil className="h-4 w-4" /></button>
-          <button onClick={onDelete} className="text-stone-300 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
+          <button onClick={(e) => { e.stopPropagation(); setEditando(true); }} className="text-stone-300 hover:text-amber-600"><Pencil className="h-4 w-4" /></button>
+          <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-stone-300 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
         </>
       )}
     </div>
