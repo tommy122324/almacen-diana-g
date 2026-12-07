@@ -3,7 +3,7 @@
 // el sistema suma lo ganado, resta lo pagado y dice cuánto se le debe. ───
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, UserPlus, Trash2, Pencil, Check, X, HandCoins, History, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, UserPlus, Trash2, Pencil, Check, X, HandCoins, History, Settings, ShoppingBag } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { hoyISO } from "@/lib/calc";
 import { formatCOP, formatFechaCorta } from "@/lib/format";
@@ -22,6 +22,8 @@ import {
   quitarDia,
   registrarPagoDias,
   eliminarPagoDias,
+  registrarDescuento,
+  eliminarDescuento,
   cuentaColaboradora,
   obtenerValorDia,
   guardarValorDia,
@@ -29,6 +31,7 @@ import {
   type Colaboradora,
   type DiaTrabajado,
   type PagoDias,
+  type DescuentoNomina,
 } from "@/lib/nominaDias";
 
 const pad = (x: number) => String(x).padStart(2, "0");
@@ -62,6 +65,8 @@ interface Datos {
   dias: DiaTrabajado[];
   pagos: PagoDias[];
   valorDia: number;
+  descuentos: DescuentoNomina[];
+  descuentosOk: boolean;
 }
 
 export function NominaDias() {
@@ -88,7 +93,7 @@ export function NominaDias() {
   const resumen = useMemo(() => {
     if (!datos) return { debe: 0, diasMes: 0, pagadoMes: 0 };
     let debe = 0;
-    for (const c of datos.colaboradoras) debe += Math.max(0, cuentaColaboradora(c.id, datos.dias, datos.pagos).saldo);
+    for (const c of datos.colaboradoras) debe += Math.max(0, cuentaColaboradora(c.id, datos.dias, datos.pagos, datos.descuentos).saldo);
     return {
       debe,
       diasMes: datos.dias.filter((d) => d.fecha.startsWith(mes)).length,
@@ -203,7 +208,7 @@ function TarjetaColaboradora({
   negocioId: string;
   set: (f: (d: Datos) => Datos) => void;
 }) {
-  const cuenta = cuentaColaboradora(colab.id, datos.dias, datos.pagos);
+  const cuenta = cuentaColaboradora(colab.id, datos.dias, datos.pagos, datos.descuentos);
   const porFecha = useMemo(() => new Map(cuenta.dias.map((d) => [d.fecha, d])), [cuenta.dias]);
   const { vacios, fechas } = diasDelMes(mes);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -213,6 +218,8 @@ function TarjetaColaboradora({
   const [eNota, setENota] = useState("");
   const [pagando, setPagando] = useState(false);
   const [verPagos, setVerPagos] = useState(false);
+  const [descontando, setDescontando] = useState(false);
+  const [verDesc, setVerDesc] = useState(false);
   const [renombrando, setRenombrando] = useState(false);
   const [nombre, setNombre] = useState(colab.nombre);
 
@@ -298,7 +305,7 @@ function TarjetaColaboradora({
     cuenta.saldo > 0
       ? { txt: `Le debes ${formatCOP(cuenta.saldo)}`, cls: "bg-rose-50 text-rose-700 ring-rose-200" }
       : cuenta.saldo < 0
-        ? { txt: `Adelanto ${formatCOP(-cuenta.saldo)}`, cls: "bg-sky-50 text-sky-700 ring-sky-200" }
+        ? { txt: `Ella debe ${formatCOP(-cuenta.saldo)}`, cls: "bg-amber-50 text-amber-800 ring-amber-300" }
         : { txt: "Al día ✓", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
 
   return (
@@ -390,23 +397,85 @@ function TarjetaColaboradora({
       )}
 
       {/* Cuentas */}
-      <div className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
         <Dato label={`Este mes (${delMes.length} ${delMes.length === 1 ? "día" : "días"})`} valor={formatCOP(ganadoMes)} />
         <Dato label={`Ganado total (${cuenta.dias.length} días)`} valor={formatCOP(cuenta.ganado)} />
         <Dato label="Pagado total" valor={formatCOP(cuenta.pagado)} cls="text-emerald-600" />
-        <Dato label="Saldo" valor={formatCOP(cuenta.saldo)} cls={cuenta.saldo > 0 ? "text-rose-600" : "text-emerald-600"} />
+        <Dato label={`Descuentos (${cuenta.descuentos.length})`} valor={cuenta.descontado ? `- ${formatCOP(cuenta.descontado)}` : formatCOP(0)} cls="text-amber-700" />
+        <Dato
+          label={cuenta.saldo < 0 ? "Saldo (ella debe)" : "Saldo"}
+          valor={cuenta.saldo < 0 ? `- ${formatCOP(-cuenta.saldo)}` : formatCOP(cuenta.saldo)}
+          cls={cuenta.saldo > 0 ? "text-rose-600" : cuenta.saldo < 0 ? "text-amber-700" : "text-emerald-600"}
+        />
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
         <Boton onClick={() => { setPagando((v) => !v); sonar("pop"); }}>
           <HandCoins className="h-4 w-4" /> Registrar pago
         </Boton>
+        <Boton variant="outline" onClick={() => { setDescontando((v) => !v); sonar("pop"); }}>
+          <ShoppingBag className="h-4 w-4" /> Descuento
+        </Boton>
         {cuenta.pagos.length > 0 && (
           <Boton variant="outline" onClick={() => setVerPagos((v) => !v)}>
             <History className="h-4 w-4" /> Pagos ({cuenta.pagos.length})
           </Boton>
         )}
+        {cuenta.descuentos.length > 0 && (
+          <Boton variant="outline" onClick={() => setVerDesc((v) => !v)}>
+            <History className="h-4 w-4" /> Descuentos ({cuenta.descuentos.length})
+          </Boton>
+        )}
       </div>
+
+      {descontando &&
+        (datos.descuentosOk ? (
+          <FormDescuento
+            colab={colab}
+            hoy={hoy}
+            negocioId={negocioId}
+            saldo={cuenta.saldo}
+            onListo={(d) => {
+              set((x) => ({ ...x, descuentos: [...x.descuentos, d] }));
+              setDescontando(false);
+              const saldo = cuenta.saldo - d.monto;
+              sonar("moneda");
+              avisar(saldo >= 0 ? `Descontado · ahora se le debe ${formatCOP(saldo)}` : `Descontado · ella queda debiendo ${formatCOP(-saldo)}`);
+            }}
+            onCancelar={() => setDescontando(false)}
+          />
+        ) : (
+          <p className="cb-aparecer mt-3 rounded-2xl bg-amber-50 p-3 text-xs text-amber-800">
+            Para usar descuentos, ejecuta una vez en Supabase (SQL Editor) el archivo <b>supabase/fase7p_nomina_descuentos.sql</b> y recarga.
+          </p>
+        ))}
+
+      {verDesc && cuenta.descuentos.length > 0 && (
+        <div className="cb-aparecer cb-lista mt-3 space-y-1 rounded-2xl border border-amber-100 p-2">
+          {[...cuenta.descuentos].reverse().map((d) => (
+            <div key={d.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-amber-50/50">
+              <span className="text-stone-500">{formatFechaCorta(d.fecha)}</span>
+              <span className="min-w-0 flex-1 truncate text-stone-700">{d.concepto || "Descuento"}</span>
+              <span className="font-semibold tabular-nums text-amber-700">- {formatCOP(d.monto)}</span>
+              <button
+                onClick={async () => {
+                  if (!(await confirmarEliminar("Se borra este descuento y se vuelve a sumar a lo que se le debe."))) return;
+                  try {
+                    await eliminarDescuento(d.id);
+                    set((x) => ({ ...x, descuentos: x.descuentos.filter((y) => y.id !== d.id) }));
+                    avisar("Descuento eliminado");
+                  } catch (e) {
+                    avisarError(`No se pudo eliminar (${errorTexto(e)})`);
+                  }
+                }}
+                className="text-stone-300 hover:text-rose-500"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {pagando && (
         <FormPago
@@ -500,7 +569,7 @@ function FormPago({
 }) {
   // Por defecto: hasta el último día trabajado (sin pasar de hoy)
   const ultimo = cuenta.dias.filter((d) => d.fecha <= hoy).map((d) => d.fecha).sort().pop() ?? hoy;
-  const calcular = (h: string) => Math.max(0, cuenta.dias.filter((d) => d.fecha <= h).reduce((t, d) => t + d.valor, 0) - cuenta.pagado);
+  const calcular = (h: string) => Math.max(0, cuenta.dias.filter((d) => d.fecha <= h).reduce((t, d) => t + d.valor, 0) - cuenta.pagado - cuenta.descontado);
   const [hasta, setHasta] = useState(ultimo);
   const [monto, setMonto] = useState(() => calcular(ultimo));
   const [nota, setNota] = useState("");
@@ -571,6 +640,74 @@ function FormPago({
       <div className="flex gap-2">
         <Boton onClick={pagar} disabled={guardando}>
           <HandCoins className="h-4 w-4" /> {guardando ? "Guardando…" : "Registrar pago"}
+        </Boton>
+        <Boton variant="ghost" onClick={onCancelar}>Cancelar</Boton>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Descuento (prenda, adelanto...) — solo en nómina ---------------- */
+function FormDescuento({
+  colab,
+  hoy,
+  negocioId,
+  saldo,
+  onListo,
+  onCancelar,
+}: {
+  colab: Colaboradora;
+  hoy: string;
+  negocioId: string;
+  saldo: number;
+  onListo: (d: DescuentoNomina) => void;
+  onCancelar: () => void;
+}) {
+  const [fecha, setFecha] = useState(hoy);
+  const [concepto, setConcepto] = useState("");
+  const [monto, setMonto] = useState(0);
+  const [guardando, setGuardando] = useState(false);
+  const queda = saldo - monto;
+
+  async function guardar() {
+    if (!concepto.trim()) return avisarFalta("Escribe qué se le descuenta (ej: blusa negra)");
+    if (monto <= 0) return avisarFalta("Escribe el valor del descuento");
+    setGuardando(true);
+    try {
+      onListo(await registrarDescuento({ negocioId, colaboradoraId: colab.id, fecha, concepto: concepto.trim(), monto }));
+    } catch (e) {
+      avisarError(`No se pudo guardar (${errorTexto(e)})`);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <div className="cb-aparecer mt-3 space-y-2 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
+      <div className="text-sm font-semibold text-amber-800">Descuento a {colab.nombre}</div>
+      <div className="grid gap-2 sm:grid-cols-[auto_1fr_auto]">
+        <label className="text-xs text-stone-500">
+          Fecha
+          <Input type="date" value={fecha} max={hoy} onChange={(e) => setFecha(e.target.value)} />
+        </label>
+        <label className="text-xs text-stone-500">
+          ¿Qué se lleva o se le descuenta?
+          <Input value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej: blusa negra, adelanto" autoFocus />
+        </label>
+        <label className="text-xs text-stone-500">
+          Valor
+          <MoneyInput value={monto} onChange={setMonto} onEnter={guardar} className="sm:w-40" />
+        </label>
+      </div>
+      {monto > 0 && (
+        <p className={`text-xs font-medium ${queda >= 0 ? "text-stone-600" : "text-amber-800"}`}>
+          {queda >= 0 ? `Después del descuento se le debe ${formatCOP(queda)}.` : `Queda debiendo ${formatCOP(-queda)}: se cruza solo con los próximos días que trabaje.`}
+        </p>
+      )}
+      <p className="text-xs text-stone-500">Solo se resta en la nómina: no crea gastos ni toca las ventas.</p>
+      <div className="flex gap-2">
+        <Boton onClick={guardar} disabled={guardando}>
+          <ShoppingBag className="h-4 w-4" /> {guardando ? "Guardando…" : "Descontar"}
         </Boton>
         <Boton variant="ghost" onClick={onCancelar}>Cancelar</Boton>
       </div>

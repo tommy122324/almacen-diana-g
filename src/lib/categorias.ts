@@ -36,7 +36,12 @@ function clasificar(concepto: string, lista: (Categoria & { claves: string[] })[
   return lista.find((c) => c.claves.some((k) => t.includes(k))) ?? otros;
 }
 
-export const categoriaGasto = (concepto: string) => clasificar(concepto, GASTOS, OTROS_GASTOS);
+// Los gastos que crea la nómina ("Nómina Sofía del ...") SIEMPRE van a Pagos a personal,
+// diga lo que diga la nota (ej: "ropa" no los manda a Mercancía).
+export const categoriaGasto = (concepto: string) => {
+  if (norm(concepto).trimStart().startsWith("nomina ")) return GASTOS.find((c) => c.id === "personal") ?? OTROS_GASTOS;
+  return clasificar(concepto, GASTOS, OTROS_GASTOS);
+};
 export const categoriaEntrada = (concepto: string) => clasificar(concepto, ENTRADAS, OTRAS_ENTRADAS);
 
 /** Colores por método de pago (para las ventas agrupadas). */

@@ -25,6 +25,14 @@ export interface PagoDias {
   nota: string;
 }
 
+export interface DescuentoNomina {
+  id: string;
+  colaboradoraId: string;
+  fecha: string;
+  concepto: string;
+  monto: number;
+}
+
 type Row = Record<string, unknown>;
 const n = (v: unknown) => Number(v ?? 0);
 const s = (v: unknown) => String(v ?? "");
@@ -40,6 +48,8 @@ const mPago = (r: Row): PagoDias => ({
   hasta: r.hasta ? s(r.hasta) : null,
   nota: s(r.nota),
 });
+
+const mDesc = (r: Row): DescuentoNomina => ({ id: s(r.id), colaboradoraId: s(r.colaboradora_id), fecha: s(r.fecha), concepto: s(r.concepto), monto: n(r.monto) });
 
 async function todas(pedir: (a: number, b: number) => PromiseLike<{ data: Row[] | null; error: unknown }>): Promise<Row[]> {
   const filas: Row[] = [];
@@ -73,7 +83,15 @@ export async function cargarNominaDias(negocioId: string) {
     todas((a, b) => c.from("nomina_pagos_dias").select("*").eq("negocio_id", negocioId).order("fecha").order("id").range(a, b)),
     obtenerValorDia(negocioId),
   ]);
-  return { colaboradoras: colabs.map(mColab), dias: dias.map(mDia), pagos: pagos.map(mPago), valorDia };
+  // Descuentos: tolerante a que la tabla aún no exista (lo demás sigue funcionando)
+  let descuentos: DescuentoNomina[] = [];
+  let descuentosOk = true;
+  try {
+    descuentos = (await todas((a, b) => c.from("nomina_descuentos").select("*").eq("negocio_id", negocioId).order("fecha").order("id").range(a, b))).map(mDesc);
+  } catch {
+    descuentosOk = false;
+  }
+  return { colaboradoras: colabs.map(mColab), dias: dias.map(mDia), pagos: pagos.map(mPago), valorDia, descuentos, descuentosOk };
 }
 
 /* ---- Colaboradoras ---- */
@@ -125,12 +143,30 @@ export async function eliminarPagoDias(id: string): Promise<void> {
   if (error) throw error;
 }
 
+/* ---- Descuentos (prendas, adelantos...) ---- */
+export async function registrarDescuento(p: { negocioId: string; colaboradoraId: string; fecha: string; concepto: string; monto: number }): Promise<DescuentoNomina> {
+  const { data, error } = await db()
+    .from("nomina_descuentos")
+    .insert({ negocio_id: p.negocioId, colaboradora_id: p.colaboradoraId, fecha: p.fecha, concepto: p.concepto, monto: p.monto })
+    .select()
+    .single();
+  if (error) throw error;
+  return mDesc(data);
+}
+export async function eliminarDescuento(id: string): Promise<void> {
+  const { error } = await db().from("nomina_descuentos").delete().eq("id", id);
+  if (error) throw error;
+}
+
 /* ---- Cuentas ---- */
-export function cuentaColaboradora(id: string, dias: DiaTrabajado[], pagos: PagoDias[]) {
+export function cuentaColaboradora(id: string, dias: DiaTrabajado[], pagos: PagoDias[], descuentos: DescuentoNomina[] = []) {
   const misDias = dias.filter((d) => d.colaboradoraId === id);
   const misPagos = pagos.filter((p) => p.colaboradoraId === id);
+  const misDesc = descuentos.filter((d) => d.colaboradoraId === id);
   const ganado = misDias.reduce((t, d) => t + d.valor, 0);
   const pagado = misPagos.reduce((t, p) => t + p.monto, 0);
+  const descontado = misDesc.reduce((t, d) => t + d.monto, 0);
   const pagadoHasta = misPagos.reduce<string | null>((m, p) => (p.hasta && (!m || p.hasta > m) ? p.hasta : m), null);
-  return { dias: misDias, pagos: misPagos, ganado, pagado, saldo: ganado - pagado, pagadoHasta };
+  // saldo > 0: se le debe · saldo < 0: ella le debe al almacén (se cruza con los próximos días)
+  return { dias: misDias, pagos: misPagos, descuentos: misDesc, ganado, pagado, descontado, saldo: ganado - pagado - descontado, pagadoHasta };
 }
