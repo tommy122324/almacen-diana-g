@@ -22,8 +22,10 @@ import {
   quitarDia,
   registrarPagoDias,
   eliminarPagoDias,
+  editarPagoDias,
   registrarDescuento,
   eliminarDescuento,
+  editarDescuento,
   cuentaColaboradora,
   obtenerValorDia,
   guardarValorDia,
@@ -59,6 +61,25 @@ const errorTexto = (e: unknown) => {
 
 /** Concepto del gasto del día que deja cada pago de nómina. */
 const conceptoNomina = (nombre: string) => `Nómina ${nombre}`;
+/** "Nómina Sofía del 1 dic al 6 dic (nota)" */
+function conceptoPago(nombre: string, desde: string | null, hasta: string | null, nota: string) {
+  const rango = desde && hasta && desde !== hasta ? `del ${formatFechaCorta(desde)} al ${formatFechaCorta(hasta)}` : hasta ? `del ${formatFechaCorta(hasta)}` : "";
+  return `${conceptoNomina(nombre)} ${rango}${nota.trim() ? ` (${nota.trim()})` : ""}`.replace(/\s+/g, " ").trim();
+}
+/** Primer día trabajado que cubre un pago "hasta tal día" (después del pago anterior). */
+function desdePago(dias: DiaTrabajado[], pagos: PagoDias[], hasta: string | null, excluir?: string) {
+  if (!hasta) return null;
+  const previo = pagos
+    .filter((p) => p.id !== excluir && p.hasta && p.hasta < hasta)
+    .reduce<string | null>((m, p) => (!m || (p.hasta as string) > m ? (p.hasta as string) : m), null);
+  return dias.filter((d) => d.fecha <= hasta && (!previo || d.fecha > previo)).map((d) => d.fecha).sort()[0] ?? null;
+}
+/** Gasto del Registro del día que dejó un pago de nómina (si está cargado). */
+function gastoDePago(negocioId: string, nombre: string, p: { fecha: string; monto: number }) {
+  return useStore
+    .getState()
+    .gastos.find((g) => g.negocioId === negocioId && g.fecha === p.fecha && g.monto === p.monto && g.concepto.startsWith(conceptoNomina(nombre)));
+}
 
 interface Datos {
   colaboradoras: Colaboradora[];
@@ -453,26 +474,13 @@ function TarjetaColaboradora({
       {verDesc && cuenta.descuentos.length > 0 && (
         <div className="cb-aparecer cb-lista mt-3 space-y-1 rounded-2xl border border-amber-100 p-2">
           {[...cuenta.descuentos].reverse().map((d) => (
-            <div key={d.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-amber-50/50">
-              <span className="text-stone-500">{formatFechaCorta(d.fecha)}</span>
-              <span className="min-w-0 flex-1 truncate text-stone-700">{d.concepto || "Descuento"}</span>
-              <span className="font-semibold tabular-nums text-amber-700">- {formatCOP(d.monto)}</span>
-              <button
-                onClick={async () => {
-                  if (!(await confirmarEliminar("Se borra este descuento y se vuelve a sumar a lo que se le debe."))) return;
-                  try {
-                    await eliminarDescuento(d.id);
-                    set((x) => ({ ...x, descuentos: x.descuentos.filter((y) => y.id !== d.id) }));
-                    avisar("Descuento eliminado");
-                  } catch (e) {
-                    avisarError(`No se pudo eliminar (${errorTexto(e)})`);
-                  }
-                }}
-                className="text-stone-300 hover:text-rose-500"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
+            <FilaDescuento
+              key={d.id}
+              d={d}
+              hoy={hoy}
+              onCambio={(n) => set((x) => ({ ...x, descuentos: x.descuentos.map((y) => (y.id === n.id ? n : y)) }))}
+              onBorrado={() => set((x) => ({ ...x, descuentos: x.descuentos.filter((y) => y.id !== d.id) }))}
+            />
           ))}
         </div>
       )}
@@ -504,41 +512,220 @@ function TarjetaColaboradora({
       {verPagos && cuenta.pagos.length > 0 && (
         <div className="cb-aparecer cb-lista mt-3 space-y-1 rounded-2xl border border-stone-100 p-2">
           {[...cuenta.pagos].reverse().map((p) => (
-            <div key={p.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-stone-50">
-              <span className="text-stone-500">{formatFechaCorta(p.fecha)}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-stone-400">
-                {p.hasta ? `hasta el ${formatFechaCorta(p.hasta)}` : ""}
-                {p.nota ? ` · ${p.nota}` : ""}
-              </span>
-              <span className="font-semibold tabular-nums text-emerald-700">{formatCOP(p.monto)}</span>
-              <button
-                onClick={async () => {
-                  const st = useStore.getState();
-                  const gasto = st.gastos.find(
-                    (g) => g.negocioId === negocioId && g.fecha === p.fecha && g.monto === p.monto && g.concepto.startsWith(conceptoNomina(colab.nombre)),
-                  );
-                  const txt = gasto
-                    ? `Se borra este pago (vuelve a quedar como deuda) y también su gasto del ${formatFechaCorta(p.fecha)} en el Registro del día.`
-                    : "Se borra este pago y vuelve a quedar como deuda.";
-                  if (!(await confirmarEliminar(txt))) return;
-                  try {
-                    await eliminarPagoDias(p.id);
-                    if (gasto) await st.eliminarGasto(gasto.id).catch(() => avisarError("No se pudo borrar el gasto del día; bórralo a mano."));
-                    set((x) => ({ ...x, pagos: x.pagos.filter((y) => y.id !== p.id) }));
-                    avisar("Pago eliminado");
-                  } catch (e) {
-                    avisarError(`No se pudo eliminar (${errorTexto(e)})`);
-                  }
-                }}
-                className="text-stone-300 hover:text-rose-500"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
+            <FilaPago
+              key={p.id}
+              p={p}
+              colab={colab}
+              datos={datos}
+              hoy={hoy}
+              negocioId={negocioId}
+              onCambio={(n) => set((x) => ({ ...x, pagos: x.pagos.map((y) => (y.id === n.id ? n : y)) }))}
+              onBorrado={() => set((x) => ({ ...x, pagos: x.pagos.filter((y) => y.id !== p.id) }))}
+            />
           ))}
         </div>
       )}
     </Card>
+  );
+}
+
+/* ---------------- Pago editable (también actualiza su gasto del día) ---------------- */
+function FilaPago({
+  p,
+  colab,
+  datos,
+  hoy,
+  negocioId,
+  onCambio,
+  onBorrado,
+}: {
+  p: PagoDias;
+  colab: Colaboradora;
+  datos: Datos;
+  hoy: string;
+  negocioId: string;
+  onCambio: (p: PagoDias) => void;
+  onBorrado: () => void;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [fecha, setFecha] = useState(p.fecha);
+  const [hasta, setHasta] = useState(p.hasta ?? "");
+  const [monto, setMonto] = useState(p.monto);
+  const [nota, setNota] = useState(p.nota);
+  const [guardando, setGuardando] = useState(false);
+
+  function abrir() {
+    setFecha(p.fecha);
+    setHasta(p.hasta ?? "");
+    setMonto(p.monto);
+    setNota(p.nota);
+    setEditando(true);
+    sonar("pop");
+  }
+
+  async function guardar() {
+    if (monto <= 0) return avisarFalta("Escribe el valor del pago");
+    if (!fecha) return avisarFalta("Escribe la fecha del pago");
+    setGuardando(true);
+    const nuevo: PagoDias = { ...p, fecha, monto, hasta: hasta || null, nota: nota.trim() };
+    try {
+      const gasto = gastoDePago(negocioId, colab.nombre, p);
+      await editarPagoDias(p.id, { fecha: nuevo.fecha, monto: nuevo.monto, hasta: nuevo.hasta, nota: nuevo.nota });
+      onCambio(nuevo);
+      setEditando(false);
+      if (gasto) {
+        // El gasto del Registro del día queda igual al pago editado
+        const misDias = datos.dias.filter((d) => d.colaboradoraId === colab.id);
+        const misPagos = datos.pagos.filter((x) => x.colaboradoraId === colab.id);
+        const concepto = conceptoPago(colab.nombre, desdePago(misDias, misPagos, nuevo.hasta, p.id), nuevo.hasta, nuevo.nota);
+        const st = useStore.getState();
+        try {
+          if (gasto.fecha === nuevo.fecha) await st.editarGasto(gasto.id, concepto, nuevo.monto);
+          else {
+            await st.eliminarGasto(gasto.id);
+            await st.agregarGasto(nuevo.fecha, concepto, nuevo.monto);
+          }
+          avisar("Pago y gasto del día actualizados");
+        } catch {
+          avisarError("El pago se actualizó, pero no su gasto del día. Revísalo en Registro del día.");
+        }
+      } else avisar("Pago actualizado");
+    } catch (e) {
+      avisarError(`No se pudo guardar (${errorTexto(e)})`);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  async function borrar() {
+    const st = useStore.getState();
+    const gasto = gastoDePago(negocioId, colab.nombre, p);
+    const txt = gasto
+      ? `Se borra este pago (vuelve a quedar como deuda) y también su gasto del ${formatFechaCorta(p.fecha)} en el Registro del día.`
+      : "Se borra este pago y vuelve a quedar como deuda.";
+    if (!(await confirmarEliminar(txt))) return;
+    try {
+      await eliminarPagoDias(p.id);
+      if (gasto) await st.eliminarGasto(gasto.id).catch(() => avisarError("No se pudo borrar el gasto del día; bórralo a mano."));
+      onBorrado();
+      avisar("Pago eliminado");
+    } catch (e) {
+      avisarError(`No se pudo eliminar (${errorTexto(e)})`);
+    }
+  }
+
+  if (editando) {
+    return (
+      <div className="cb-aparecer space-y-2 rounded-xl bg-emerald-50 p-2">
+        <div className="grid gap-2 sm:grid-cols-3">
+          <label className="text-xs text-stone-500">
+            Fecha del pago
+            <Input type="date" value={fecha} max={hoy} onChange={(e) => setFecha(e.target.value)} />
+          </label>
+          <label className="text-xs text-stone-500">
+            Pagado hasta el día
+            <Input type="date" value={hasta} max={hoy} onChange={(e) => setHasta(e.target.value)} />
+          </label>
+          <label className="text-xs text-stone-500">
+            Valor
+            <MoneyInput value={monto} onChange={setMonto} onEnter={guardar} />
+          </label>
+        </div>
+        <Input value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Nota (ej: quincena)" />
+        <div className="flex justify-end gap-1">
+          <Boton onClick={guardar} disabled={guardando}><Check className="h-4 w-4" /> Guardar</Boton>
+          <Boton variant="ghost" onClick={() => setEditando(false)}><X className="h-4 w-4" /></Boton>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-stone-50">
+      <span className="text-stone-500">{formatFechaCorta(p.fecha)}</span>
+      <span className="min-w-0 flex-1 truncate text-xs text-stone-400">
+        {p.hasta ? `hasta el ${formatFechaCorta(p.hasta)}` : ""}
+        {p.nota ? ` · ${p.nota}` : ""}
+      </span>
+      <span className="font-semibold tabular-nums text-emerald-700">{formatCOP(p.monto)}</span>
+      <button onClick={abrir} className="text-stone-300 hover:text-amber-600" title="Editar"><Pencil className="h-4 w-4" /></button>
+      <button onClick={borrar} className="text-stone-300 hover:text-rose-500" title="Eliminar"><Trash2 className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
+/* ---------------- Descuento editable ---------------- */
+function FilaDescuento({
+  d,
+  hoy,
+  onCambio,
+  onBorrado,
+}: {
+  d: DescuentoNomina;
+  hoy: string;
+  onCambio: (d: DescuentoNomina) => void;
+  onBorrado: () => void;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [fecha, setFecha] = useState(d.fecha);
+  const [concepto, setConcepto] = useState(d.concepto);
+  const [monto, setMonto] = useState(d.monto);
+
+  function abrir() {
+    setFecha(d.fecha);
+    setConcepto(d.concepto);
+    setMonto(d.monto);
+    setEditando(true);
+    sonar("pop");
+  }
+  async function guardar() {
+    if (!concepto.trim()) return avisarFalta("Escribe qué se le descuenta");
+    if (monto <= 0) return avisarFalta("Escribe el valor del descuento");
+    const nuevo = { ...d, fecha, concepto: concepto.trim(), monto };
+    try {
+      await editarDescuento(d.id, { fecha: nuevo.fecha, concepto: nuevo.concepto, monto: nuevo.monto });
+      onCambio(nuevo);
+      setEditando(false);
+      avisar("Descuento actualizado");
+    } catch (e) {
+      avisarError(`No se pudo guardar (${errorTexto(e)})`);
+    }
+  }
+  async function borrar() {
+    if (!(await confirmarEliminar("Se borra este descuento y se vuelve a sumar a lo que se le debe."))) return;
+    try {
+      await eliminarDescuento(d.id);
+      onBorrado();
+      avisar("Descuento eliminado");
+    } catch (e) {
+      avisarError(`No se pudo eliminar (${errorTexto(e)})`);
+    }
+  }
+
+  if (editando) {
+    return (
+      <div className="cb-aparecer space-y-2 rounded-xl bg-amber-50 p-2">
+        <div className="grid gap-2 sm:grid-cols-[auto_1fr_auto]">
+          <Input type="date" value={fecha} max={hoy} onChange={(e) => setFecha(e.target.value)} />
+          <Input value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="¿Qué se llevó?" />
+          <MoneyInput value={monto} onChange={setMonto} onEnter={guardar} className="sm:w-40" />
+        </div>
+        <div className="flex justify-end gap-1">
+          <Boton onClick={guardar}><Check className="h-4 w-4" /> Guardar</Boton>
+          <Boton variant="ghost" onClick={() => setEditando(false)}><X className="h-4 w-4" /></Boton>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-amber-50/50">
+      <span className="text-stone-500">{formatFechaCorta(d.fecha)}</span>
+      <span className="min-w-0 flex-1 truncate text-stone-700">{d.concepto || "Descuento"}</span>
+      <span className="font-semibold tabular-nums text-amber-700">- {formatCOP(d.monto)}</span>
+      <button onClick={abrir} className="text-stone-300 hover:text-amber-600" title="Editar"><Pencil className="h-4 w-4" /></button>
+      <button onClick={borrar} className="text-stone-300 hover:text-rose-500" title="Eliminar"><Trash2 className="h-4 w-4" /></button>
+    </div>
   );
 }
 
@@ -579,7 +766,7 @@ function FormPago({
   const pendientes = cuenta.dias.filter((d) => d.fecha <= hasta && (!cuenta.pagadoHasta || d.fecha > cuenta.pagadoHasta));
   const diasHasta = pendientes.length;
   const desde = pendientes.map((d) => d.fecha).sort()[0] ?? null;
-  const concepto = `${conceptoNomina(colab.nombre)} ${desde && hasta && desde !== hasta ? `del ${formatFechaCorta(desde)} al ${formatFechaCorta(hasta)}` : hasta ? `del ${formatFechaCorta(hasta)}` : ""}${nota.trim() ? ` (${nota.trim()})` : ""}`.trim();
+  const concepto = conceptoPago(colab.nombre, desde, hasta, nota);
 
   async function pagar() {
     if (monto <= 0) return avisarFalta("Escribe el valor del pago");

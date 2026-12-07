@@ -138,6 +138,10 @@ export async function registrarPagoDias(p: { negocioId: string; colaboradoraId: 
   if (error) throw error;
   return mPago(data);
 }
+export async function editarPagoDias(id: string, c: { fecha: string; monto: number; hasta: string | null; nota: string }): Promise<void> {
+  const { error } = await db().from("nomina_pagos_dias").update(c).eq("id", id);
+  if (error) throw error;
+}
 export async function eliminarPagoDias(id: string): Promise<void> {
   const { error } = await db().from("nomina_pagos_dias").delete().eq("id", id);
   if (error) throw error;
@@ -152,6 +156,10 @@ export async function registrarDescuento(p: { negocioId: string; colaboradoraId:
     .single();
   if (error) throw error;
   return mDesc(data);
+}
+export async function editarDescuento(id: string, c: { fecha: string; concepto: string; monto: number }): Promise<void> {
+  const { error } = await db().from("nomina_descuentos").update(c).eq("id", id);
+  if (error) throw error;
 }
 export async function eliminarDescuento(id: string): Promise<void> {
   const { error } = await db().from("nomina_descuentos").delete().eq("id", id);

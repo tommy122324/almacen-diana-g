@@ -229,10 +229,19 @@ function FilaGasto({
   if (editando) {
     return (
       <div className="flex flex-col gap-2 rounded-xl bg-rose-50 p-2">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Input value={c} onChange={(e) => setC(e.target.value)} className="flex-1" />
-          <Input type="date" value={f} onChange={(e) => setF(e.target.value)} className="w-auto" />
-          <MoneyInput value={m} onChange={setM} className="sm:w-36" onEnter={guardar} />
+        <label className="block text-xs text-stone-500">
+          Descripción
+          <Input value={c} onChange={(e) => setC(e.target.value)} placeholder="¿En qué se gastó?" />
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <label className="block text-xs text-stone-500 sm:w-48">
+            Fecha
+            <Input type="date" value={f} onChange={(e) => setF(e.target.value)} />
+          </label>
+          <label className="block text-xs text-stone-500 sm:w-44">
+            Valor
+            <MoneyInput value={m} onChange={setM} onEnter={guardar} />
+          </label>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Select value={met} onChange={(e) => setMet(e.target.value as MetodoGasto)} className="sm:w-40">
