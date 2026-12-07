@@ -54,6 +54,9 @@ const errorTexto = (e: unknown) => {
   return [x?.code, x?.message].filter(Boolean).join(" · ");
 };
 
+/** Concepto del gasto del día que deja cada pago de nómina. */
+const conceptoNomina = (nombre: string) => `Nómina ${nombre}`;
+
 interface Datos {
   colaboradoras: Colaboradora[];
   dias: DiaTrabajado[];
@@ -441,9 +444,17 @@ function TarjetaColaboradora({
               <span className="font-semibold tabular-nums text-emerald-700">{formatCOP(p.monto)}</span>
               <button
                 onClick={async () => {
-                  if (!(await confirmarEliminar("Se borra este pago y vuelve a quedar como deuda."))) return;
+                  const st = useStore.getState();
+                  const gasto = st.gastos.find(
+                    (g) => g.negocioId === negocioId && g.fecha === p.fecha && g.monto === p.monto && g.concepto.startsWith(conceptoNomina(colab.nombre)),
+                  );
+                  const txt = gasto
+                    ? `Se borra este pago (vuelve a quedar como deuda) y también su gasto del ${formatFechaCorta(p.fecha)} en el Registro del día.`
+                    : "Se borra este pago y vuelve a quedar como deuda.";
+                  if (!(await confirmarEliminar(txt))) return;
                   try {
                     await eliminarPagoDias(p.id);
+                    if (gasto) await st.eliminarGasto(gasto.id).catch(() => avisarError("No se pudo borrar el gasto del día; bórralo a mano."));
                     set((x) => ({ ...x, pagos: x.pagos.filter((y) => y.id !== p.id) }));
                     avisar("Pago eliminado");
                   } catch (e) {
@@ -494,13 +505,25 @@ function FormPago({
   const [monto, setMonto] = useState(() => calcular(ultimo));
   const [nota, setNota] = useState("");
   const [guardando, setGuardando] = useState(false);
-  const diasHasta = cuenta.dias.filter((d) => d.fecha <= hasta && (!cuenta.pagadoHasta || d.fecha > cuenta.pagadoHasta)).length;
+  const [comoGasto, setComoGasto] = useState(true);
+  const agregarGasto = useStore((s) => s.agregarGasto);
+  const pendientes = cuenta.dias.filter((d) => d.fecha <= hasta && (!cuenta.pagadoHasta || d.fecha > cuenta.pagadoHasta));
+  const diasHasta = pendientes.length;
+  const desde = pendientes.map((d) => d.fecha).sort()[0] ?? null;
+  const concepto = `${conceptoNomina(colab.nombre)} ${desde && hasta && desde !== hasta ? `del ${formatFechaCorta(desde)} al ${formatFechaCorta(hasta)}` : hasta ? `del ${formatFechaCorta(hasta)}` : ""}${nota.trim() ? ` (${nota.trim()})` : ""}`.trim();
 
   async function pagar() {
     if (monto <= 0) return avisarFalta("Escribe el valor del pago");
     setGuardando(true);
     try {
       const p = await registrarPagoDias({ negocioId, colaboradoraId: colab.id, fecha: hoy, monto, hasta: hasta || null, nota: nota.trim() });
+      if (comoGasto) {
+        try {
+          await agregarGasto(hoy, concepto, monto);
+        } catch {
+          avisarError("El pago quedó guardado, pero no se pudo crear el gasto del día. Agrégalo a mano en Registro del día.");
+        }
+      }
       onListo(p);
     } catch (e) {
       avisarError(`No se pudo registrar el pago (${errorTexto(e)})`);
@@ -538,6 +561,13 @@ function FormPago({
         {diasHasta > 0 ? `${diasHasta} ${diasHasta === 1 ? "día" : "días"} por pagar hasta esa fecha. ` : ""}
         El valor se calcula solo; puedes cambiarlo si le pagas otra cantidad.
       </p>
+      <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-white/70 p-2 text-xs text-stone-600">
+        <input type="checkbox" checked={comoGasto} onChange={(e) => setComoGasto(e.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-500" />
+        <span>
+          Registrar también como <b>gasto de hoy</b> en el Registro del día:
+          <span className="mt-0.5 block font-medium text-stone-800">“{concepto}” · {formatCOP(monto)}</span>
+        </span>
+      </label>
       <div className="flex gap-2">
         <Boton onClick={pagar} disabled={guardando}>
           <HandCoins className="h-4 w-4" /> {guardando ? "Guardando…" : "Registrar pago"}
