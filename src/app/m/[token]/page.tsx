@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { obtenerMetaPublica } from "./datos";
+import { obtenerVistaMeta } from "./datos";
 import { VistaMeta } from "./VistaMeta";
 import { EscenaNavidad } from "@/components/Navidad";
 
@@ -9,20 +9,21 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
-  const d = await obtenerMetaPublica(token);
-  const titulo = d ? `🎄 ${d.titulo}${d.negocio ? ` · ${d.negocio}` : ""}` : "Meta de diciembre";
+  const v = await obtenerVistaMeta(token);
+  const titulo = v ? `🎄 ${v.titulo}` : "🎄 Meta de diciembre";
   return {
     title: titulo,
     description: "¿Cómo vamos con la meta? Entra y mira el avance del equipo 🎅",
-    robots: { index: false, follow: false },
+    robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
+    referrer: "no-referrer",
     openGraph: { title: titulo, description: "¿Cómo vamos con la meta? Entra y mira el avance del equipo 🎅", type: "website" },
   };
 }
 
 export default async function MetaPublicaPage({ params }: Props) {
   const { token } = await params;
-  const d = await obtenerMetaPublica(token);
-  if (!d) {
+  const v = await obtenerVistaMeta(token);
+  if (!v) {
     return (
       <EscenaNavidad completo>
         <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center text-white">
@@ -33,5 +34,5 @@ export default async function MetaPublicaPage({ params }: Props) {
       </EscenaNavidad>
     );
   }
-  return <VistaMeta token={token} inicial={d} />;
+  return <VistaMeta token={token} inicial={v} />;
 }

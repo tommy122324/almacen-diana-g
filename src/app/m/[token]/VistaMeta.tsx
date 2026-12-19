@@ -1,7 +1,8 @@
 "use client";
+// Vista de las colaboradoras: SOLO frases y una barra aproximada.
+// No se conecta a la base de datos: pide los datos ya preparados a /api/meta (servidor).
 import { useEffect, useRef, useState } from "react";
-import { obtenerMetaPublica, type MetaPublica } from "./datos";
-import { ritmo, mensajeSinNumeros } from "@/lib/metaCalc";
+import type { MetaVista } from "./datos";
 import { EscenaNavidad, BarraMeta, ConfetiNavidad, BotonMusica } from "@/components/Navidad";
 import { sonar, cebarAudio } from "@/lib/sonidos";
 
@@ -17,17 +18,17 @@ const fechaLarga = (iso: string) => {
   return new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long" }).format(new Date(y, m - 1, d));
 };
 
-export function VistaMeta({ token, inicial }: { token: string; inicial: MetaPublica }) {
-  const [d, setD] = useState(inicial);
+export function VistaMeta({ token, inicial }: { token: string; inicial: MetaVista }) {
+  const [v, setV] = useState(inicial);
   const hastaRef = useRef(inicial.hasta);
   useEffect(() => {
-    hastaRef.current = d.hasta;
-  }, [d.hasta]);
+    hastaRef.current = v.hasta;
+  }, [v.hasta]);
 
   // Se actualiza sola cada minuto y al volver a la pestaña
   useEffect(() => {
     const cargar = async () => {
-      // Si se publicó una versión nueva de la página, se recarga sola (la pantalla puede quedar abierta todo el día)
+      // Si se publicó una versión nueva de la página, se recarga sola
       if (MI_VERSION !== "dev") {
         try {
           const r = await fetch("/api/version", { cache: "no-store" });
@@ -40,9 +41,17 @@ export function VistaMeta({ token, inicial }: { token: string; inicial: MetaPubl
           /* sin conexión: seguir */
         }
       }
-      const n = await obtenerMetaPublica(token);
-      if (n) setD(n);
-      else if (hoyLocal() > hastaRef.current) window.location.reload(); // la meta terminó: mostrar el aviso
+      try {
+        const r = await fetch(`/api/meta/${token}`, { cache: "no-store" });
+        if (r.ok) {
+          const j = (await r.json()) as { ok: boolean; vista?: MetaVista };
+          if (j.ok && j.vista) setV(j.vista);
+        } else if (r.status === 404 && hoyLocal() > hastaRef.current) {
+          window.location.reload(); // la meta terminó: mostrar el aviso
+        }
+      } catch {
+        /* sin conexión: se intenta en el próximo minuto */
+      }
     };
     const id = window.setInterval(cargar, 60000);
     const alVolver = () => document.visibilityState === "visible" && cargar();
@@ -63,41 +72,39 @@ export function VistaMeta({ token, inicial }: { token: string; inicial: MetaPubl
     return () => window.removeEventListener("pointerdown", f);
   }, []);
 
-  const rt = ritmo(d.desde, d.hasta, d.hoy);
-  const m1 = mensajeSinNumeros(d.pct1, d.premio1 || "La meta", rt);
-  const m2 = mensajeSinNumeros(d.pct2, d.premio2 || "La meta", rt);
-  const logro = d.pct1 >= 100 || d.pct2 >= 100;
+  const logro = v.metas.some((m) => m.logrado);
 
   return (
     <EscenaNavidad completo>
       {logro && <ConfetiNavidad />}
       <main className="mx-auto max-w-3xl px-4 pb-44 pt-24 sm:pt-28">
         <div className="text-center">
-          {d.negocio && <div className="nav-chip mx-auto inline-block rounded-full px-4 py-1 text-xs font-bold uppercase tracking-[0.2em] text-amber-100">{d.negocio}</div>}
-          <h1 className="nav-titulo mt-3 text-4xl font-black leading-tight sm:text-6xl">🎄 {d.titulo}</h1>
+          {v.negocio && <div className="nav-chip mx-auto inline-block rounded-full px-4 py-1 text-xs font-bold uppercase tracking-[0.2em] text-amber-100">{v.negocio}</div>}
+          <h1 className="nav-titulo mt-3 text-4xl font-black leading-tight sm:text-6xl">🎄 {v.titulo}</h1>
           <p className="mt-2 text-sm font-semibold text-white/80 sm:text-base">
-            Del {fechaLarga(d.desde)} al {fechaLarga(d.hasta)}
+            Del {fechaLarga(v.desde)} al {fechaLarga(v.hasta)}
           </p>
-          {rt.estado === "en-curso" && (
+          {v.dia.estado === "en-curso" && (
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm font-bold">
               <span className="nav-chip rounded-full px-4 py-1.5 text-white">
-                {rt.restantes > 0 ? `⏳ Quedan ${rt.restantes} ${rt.restantes === 1 ? "día" : "días"}` : "🔥 ¡Hoy es el último día!"}
+                {v.dia.restantes > 0 ? `⏳ Quedan ${v.dia.restantes} ${v.dia.restantes === 1 ? "día" : "días"}` : "🔥 ¡Hoy es el último día!"}
               </span>
               <span className="nav-chip rounded-full px-4 py-1.5 text-white/80">
-                Día {rt.transcurridos} de {rt.total}
+                Día {v.dia.transcurridos} de {v.dia.total}
               </span>
             </div>
           )}
         </div>
 
         <div className="mt-8 space-y-6">
-          <BarraMeta sinNumeros emoji="💰" titulo="Meta 1" premio={d.premio1} pct={d.pct1} mensaje={m1} />
-          <BarraMeta sinNumeros emoji="🏡" titulo="Meta 2" premio={d.premio2} pct={d.pct2} mensaje={m2} retraso={450} />
+          {v.metas.map((m, i) => (
+            <BarraMeta key={m.titulo} sinNumeros emoji={m.emoji} titulo={m.titulo} premio={m.premio} pct={m.nivel} mensaje={m.mensaje} retraso={i * 450} />
+          ))}
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-3 text-center text-xs text-white/60">
           <BotonMusica />
-          <span>Se actualiza sola cada minuto con las ventas del almacén · ¡Feliz Navidad! 🎅</span>
+          <span>Se actualiza sola cada minuto · ¡Feliz Navidad! 🎅</span>
         </div>
       </main>
     </EscenaNavidad>

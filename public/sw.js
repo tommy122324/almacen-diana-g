@@ -2,7 +2,7 @@
 // Guarda la app en el dispositivo para que abra aunque no haya internet.
 // No toca las peticiones a Supabase (otro dominio): esas van directo a la red.
 
-const CACHE = "adg-cache-v2";
+const CACHE = "adg-cache-v3";
 const SHELL = "app-shell";
 
 self.addEventListener("install", (e) => {
@@ -28,6 +28,9 @@ self.addEventListener("fetch", (e) => {
 
   // Nunca cachear la API (ej: la comprobación de versión debe ser siempre fresca).
   if (url.pathname.startsWith("/api/")) return;
+
+  // El link público de la meta nunca se guarda en el dispositivo.
+  if (url.pathname.startsWith("/m/")) return;
 
   // Navegaciones (abrir una página): red primero, con respaldo del caché.
   if (req.mode === "navigate") {

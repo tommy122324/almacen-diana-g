@@ -25,7 +25,17 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA || "dev",
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Link de la meta para colaboradoras: sin caché, sin indexar y sin pasar el link a otros sitios.
+    const privado = [
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" },
+      { key: "Cache-Control", value: "no-store, max-age=0" },
+    ];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/m/:path*", headers: privado },
+      { source: "/api/meta/:path*", headers: privado },
+    ];
   },
 };
 
