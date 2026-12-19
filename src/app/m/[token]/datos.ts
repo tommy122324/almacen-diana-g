@@ -25,6 +25,8 @@ export async function obtenerMetaPublica(token: string): Promise<MetaPublica | n
   if (error || !data) return null;
   const r = data as Record<string, unknown>;
   const s = (v: unknown) => String(v ?? "");
+  // Meta terminada (ej: 1 de enero): el link ya no funciona
+  if (s(r.hoy) && s(r.hasta) && s(r.hoy) > s(r.hasta)) return null;
   return {
     titulo: s(r.titulo) || "Meta de diciembre",
     premio1: s(r.premio1),

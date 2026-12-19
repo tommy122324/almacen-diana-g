@@ -42,6 +42,7 @@ function MetaAdmin() {
   const negocio = negocios.find((n) => n.id === negocioId)?.nombre ?? "";
 
   const [meta, setMeta] = useState<MetaEspecial | null>(null);
+  const [anterior, setAnterior] = useState<MetaEspecial | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
@@ -59,7 +60,11 @@ function MetaAdmin() {
     if (!negocioId) return;
     setCargando(true);
     obtenerMetaEspecial(negocioId)
-      .then((m) => {
+      .then((encontrada) => {
+        // Si ya pasó la fecha final, la meta se quita (y su link deja de servir)
+        const terminada = encontrada && hoy > encontrada.hasta ? encontrada : null;
+        const m = terminada ? null : encontrada;
+        setAnterior(terminada);
         setMeta(m);
         setError("");
         if (m) {
@@ -75,7 +80,7 @@ function MetaAdmin() {
       })
       .catch((e) => setError(errorTexto(e) || "Error desconocido"))
       .finally(() => setCargando(false));
-  }, [negocioId]);
+  }, [negocioId, hoy]);
 
   // Que estén cargadas todas las ventas del periodo de la meta
   useEffect(() => {
@@ -177,6 +182,11 @@ function MetaAdmin() {
           <div className="text-5xl">🎄🎅🎁</div>
           <h1 className="mt-2 text-2xl font-bold text-stone-800">Meta de diciembre</h1>
           <p className="mt-1 text-sm text-stone-500">Fija las 2 metas abajo y guarda. Las barras se llenan solas con las ventas del periodo.</p>
+          {anterior && (
+            <p className="mx-auto mt-3 max-w-md rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              La meta anterior (&quot;{anterior.titulo}&quot;) ya terminó y su link dejó de funcionar. Crea la nueva meta y genera un link nuevo.
+            </p>
+          )}
         </Card>
       )}
 

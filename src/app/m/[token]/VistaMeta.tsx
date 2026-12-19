@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { obtenerMetaPublica, type MetaPublica } from "./datos";
-import { ritmo, mensajeMeta } from "@/lib/metaCalc";
+import { ritmo, mensajeSinNumeros } from "@/lib/metaCalc";
 import { EscenaNavidad, BarraMeta, ConfetiNavidad, BotonMusica } from "@/components/Navidad";
 import { sonar, cebarAudio } from "@/lib/sonidos";
 
@@ -39,8 +39,8 @@ export function VistaMeta({ token, inicial }: { token: string; inicial: MetaPubl
   }, []);
 
   const rt = ritmo(d.desde, d.hasta, d.hoy);
-  const m1 = mensajeMeta(d.pct1, d.premio1 || "La meta", rt);
-  const m2 = mensajeMeta(d.pct2, d.premio2 || "La meta", rt);
+  const m1 = mensajeSinNumeros(d.pct1, d.premio1 || "La meta", rt);
+  const m2 = mensajeSinNumeros(d.pct2, d.premio2 || "La meta", rt);
   const logro = d.pct1 >= 100 || d.pct2 >= 100;
 
   return (
@@ -66,8 +66,8 @@ export function VistaMeta({ token, inicial }: { token: string; inicial: MetaPubl
         </div>
 
         <div className="mt-8 space-y-6">
-          <BarraMeta emoji="💰" titulo="Meta 1" premio={d.premio1} pct={d.pct1} mensaje={m1} />
-          <BarraMeta emoji="🏡" titulo="Meta 2" premio={d.premio2} pct={d.pct2} mensaje={m2} retraso={450} />
+          <BarraMeta sinNumeros emoji="💰" titulo="Meta 1" premio={d.premio1} pct={d.pct1} mensaje={m1} />
+          <BarraMeta sinNumeros emoji="🏡" titulo="Meta 2" premio={d.premio2} pct={d.pct2} mensaje={m2} retraso={450} />
         </div>
 
         <div className="mt-8 flex flex-col items-center gap-3 text-center text-xs text-white/60">

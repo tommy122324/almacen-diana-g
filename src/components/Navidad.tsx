@@ -116,7 +116,9 @@ export function BarraMeta({
   mensaje,
   retraso = 0,
   extra,
+  sinNumeros = false,
 }: {
+  sinNumeros?: boolean;
   emoji: string;
   titulo: string;
   premio: string;
@@ -141,9 +143,11 @@ export function BarraMeta({
           <div className="text-xs font-bold uppercase tracking-[0.2em] text-amber-200/90">{titulo}</div>
           <div className="text-lg font-extrabold leading-tight text-white sm:text-2xl">{premio}</div>
         </div>
-        <div className="text-right">
-          <div className="nav-pct text-4xl font-black tabular-nums sm:text-6xl">{mostrado.toFixed(mostrado >= 100 ? 0 : 1)}%</div>
-        </div>
+        {!sinNumeros && (
+          <div className="text-right">
+            <div className="nav-pct text-4xl font-black tabular-nums sm:text-6xl">{mostrado.toFixed(mostrado >= 100 ? 0 : 1)}%</div>
+          </div>
+        )}
       </div>
 
       <div className="relative mt-5">
@@ -158,13 +162,20 @@ export function BarraMeta({
         <span className={`absolute -top-3 text-3xl transition-all duration-700 sm:text-4xl ${logrado ? "nav-regalo-abierto" : "nav-regalo"}`} style={{ right: -6 }}>
           {logrado ? "🎉" : "🎁"}
         </span>
-        <div className="mt-1.5 flex justify-between px-1 text-[10px] font-semibold text-white/50">
-          <span>0%</span>
-          <span>25%</span>
-          <span>50%</span>
-          <span>75%</span>
-          <span>100%</span>
-        </div>
+        {sinNumeros ? (
+          <div className="mt-1.5 flex justify-between px-1 text-[11px] font-semibold text-white/60">
+            <span>Inicio</span>
+            <span>🎁 Meta</span>
+          </div>
+        ) : (
+          <div className="mt-1.5 flex justify-between px-1 text-[10px] font-semibold text-white/50">
+            <span>0%</span>
+            <span>25%</span>
+            <span>50%</span>
+            <span>75%</span>
+            <span>100%</span>
+          </div>
+        )}
       </div>
 
       <div className={`mt-4 rounded-2xl p-3 ring-1 ring-inset ${TONO[mensaje.tono]}`}>

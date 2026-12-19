@@ -59,3 +59,19 @@ export function mensajeMeta(pct: number, premio: string, rt: RitmoMeta): Mensaje
         : `¡Hoy es el último día y falta el ${r0(falta)}%! A darlo todo 💥`,
   };
 }
+
+/** Para las colaboradoras: solo frases motivadoras (sin porcentajes ni plata). */
+export function mensajeSinNumeros(pct: number, premio: string, rt: RitmoMeta): Mensaje {
+  const dias = rt.restantes === 1 ? "Queda 1 día" : `Quedan ${rt.restantes} días`;
+  const diferencia = rt.esperado - pct; // > 0: vamos por debajo del ritmo
+  if (pct >= 100) return { tono: "logrado", titulo: "¡META CUMPLIDA! 🎉", texto: `¡Lo lograron! ${premio} asegurado. Gracias por tanto esfuerzo, equipo 💛` };
+  if (rt.estado === "antes") return { tono: "inicio", titulo: "¡Prepárense! 🎄", texto: "La meta arranca muy pronto. ¡Vamos con toda!" };
+  if (rt.estado === "terminada") return { tono: "fin", titulo: "La meta terminó 💛", texto: "¡Gracias por el esfuerzo de todo el equipo!" };
+  if (pct >= 90) return { tono: "bien", titulo: "¡Ya casi lo logramos! 🎯", texto: `Estamos muy, muy cerca. ${dias}: ¡un último empujón y es nuestro!` };
+  if (diferencia <= -5) return { tono: "bien", titulo: "¡Vamos adelantadas! 🔥", texto: `Vamos por encima del ritmo que necesitamos. ${dias}: ¡no aflojen, sigan así!` };
+  if (diferencia <= 0) return { tono: "bien", titulo: "¡Vamos al ritmo justo! 👏", texto: `Si seguimos así, lo logramos. ${dias}: ¡cada venta cuenta!` };
+  if (rt.restantes === 0) return { tono: "alerta", titulo: "¡Hoy es el último día! 💥", texto: "¡A darlo todo! Cada cliente que atendamos hoy nos acerca a la meta." };
+  if (diferencia < 6) return { tono: "alerta", titulo: "¡Estamos cerquita del ritmo! 💪", texto: `Vamos un poquito por debajo. ${dias}: con un empujoncito más cada día lo logramos.` };
+  if (diferencia < 15) return { tono: "alerta", titulo: "¡Necesitamos aumentar las ventas! 💪", texto: `Vamos por debajo del ritmo. ${dias}: hay que vender más cada día, ofrecer, recomendar y atender con toda.` };
+  return { tono: "alerta", titulo: "¡A meterle con todo! 🚨", texto: `Vamos bastante por debajo del ritmo. ${dias}: necesitamos vender mucho más cada día. ¡Sí se puede, equipo!` };
+}
