@@ -1,9 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { obtenerMetaPublica, type MetaPublica } from "./datos";
 import { ritmo, mensajeSinNumeros } from "@/lib/metaCalc";
 import { EscenaNavidad, BarraMeta, ConfetiNavidad, BotonMusica } from "@/components/Navidad";
 import { sonar, cebarAudio } from "@/lib/sonidos";
+
+const MI_VERSION = process.env.NEXT_PUBLIC_BUILD_ID || "dev";
+
+const hoyLocal = () => {
+  const f = new Date();
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
+};
 
 const fechaLarga = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
@@ -12,12 +19,30 @@ const fechaLarga = (iso: string) => {
 
 export function VistaMeta({ token, inicial }: { token: string; inicial: MetaPublica }) {
   const [d, setD] = useState(inicial);
+  const hastaRef = useRef(inicial.hasta);
+  useEffect(() => {
+    hastaRef.current = d.hasta;
+  }, [d.hasta]);
 
   // Se actualiza sola cada minuto y al volver a la pestaña
   useEffect(() => {
     const cargar = async () => {
+      // Si se publicó una versión nueva de la página, se recarga sola (la pantalla puede quedar abierta todo el día)
+      if (MI_VERSION !== "dev") {
+        try {
+          const r = await fetch("/api/version", { cache: "no-store" });
+          const { id } = r.ok ? await r.json() : { id: null };
+          if (id && id !== MI_VERSION) {
+            window.location.reload();
+            return;
+          }
+        } catch {
+          /* sin conexión: seguir */
+        }
+      }
       const n = await obtenerMetaPublica(token);
       if (n) setD(n);
+      else if (hoyLocal() > hastaRef.current) window.location.reload(); // la meta terminó: mostrar el aviso
     };
     const id = window.setInterval(cargar, 60000);
     const alVolver = () => document.visibilityState === "visible" && cargar();
