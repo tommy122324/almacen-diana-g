@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
-import { LayoutDashboard, NotebookPen, Package, FileBarChart, Settings, Clock, ListChecks, Receipt, ClipboardList, ReceiptText, Truck, CalendarDays, Star } from "lucide-react";
+import { LayoutDashboard, NotebookPen, Package, FileBarChart, Settings, Clock, ListChecks, Receipt, ClipboardList, ReceiptText, Truck, CalendarDays, Star, Gift } from "lucide-react";
 import { useStore } from "@/lib/store";
 
 type Grupo = "diario" | "clientes" | "negocio";
@@ -22,6 +22,7 @@ const items = [
   // En celular, estos viven en el menú de perfil (no en la barra inferior)
   { href: "/recibos", label: "Recibos", corto: "Recibos", icon: ReceiptText, soloAdmin: true, menuPerfil: true, grupo: "clientes" as Grupo },
   { href: "/calificaciones", label: "Calificación almacén", corto: "Calificación", icon: Star, soloAdmin: true, menuPerfil: true, grupo: "clientes" as Grupo },
+  { href: "/meta", label: "Meta Navidad", corto: "Meta", icon: Gift, soloAdmin: true, menuPerfil: true, grupo: "negocio" as Grupo },
   { href: "/proveedores", label: "Proveedores", corto: "Proveedores", icon: Truck, soloAdmin: true, menuPerfil: true, grupo: "negocio" as Grupo },
   { href: "/temporadas", label: "Temporadas", corto: "Temporadas", icon: CalendarDays, soloAdmin: true, menuPerfil: true, grupo: "negocio" as Grupo },
   { href: "/gastos-mensuales", label: "Gastos Mensuales", corto: "Gastos", icon: Receipt, soloAdmin: true, menuPerfil: true, grupo: "negocio" as Grupo },

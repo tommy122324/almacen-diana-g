@@ -1,7 +1,7 @@
 "use client";
 // ─── Sonidos de la app (sintetizados con Web Audio: sin archivos, no pesan nada) ───
 
-export type Sonido = "entrada" | "salida" | "guino" | "logro" | "meta" | "moneda" | "pop" | "ok" | "error" | "aviso" | "whoosh" | "brillo";
+export type Sonido = "entrada" | "salida" | "guino" | "logro" | "meta" | "moneda" | "pop" | "ok" | "error" | "aviso" | "whoosh" | "brillo" | "navidad";
 
 const CLAVE = "cb-sonidos";
 let ctx: AudioContext | null = null;
@@ -142,6 +142,20 @@ export function sonar(s: Sonido) {
       case "brillo":
         destellos(c, t, 8, 0.035);
         break;
+      case "navidad": {
+        // "Jingle bells" + cascabeles
+        const E = 659, G = 784, C = 523, D = 587;
+        const mel: [number, number][] = [[E, 0.16], [E, 0.16], [E, 0.32], [E, 0.16], [E, 0.16], [E, 0.32], [E, 0.16], [G, 0.16], [C, 0.24], [D, 0.08], [E, 0.5]];
+        let x = t;
+        for (const [f, d] of mel) {
+          nota(c, f, x, d * 0.95, 0.08, "triangle");
+          nota(c, f * 2, x, d * 0.6, 0.02, "sine");
+          x += d;
+        }
+        for (let i = 0; i < 10; i++) nota(c, 3520 + (i % 3) * 300, t + i * 0.22, 0.08, 0.018, "square");
+        destellos(c, x, 6, 0.03);
+        break;
+      }
       case "pop":
         nota(c, 620, t, 0.07, 0.07, "sine", 980);
         break;

@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { User, LogOut, FileBarChart, Settings, Receipt, ReceiptText, Truck, CalendarDays, Star } from "lucide-react";
+import { User, LogOut, FileBarChart, Settings, Receipt, ReceiptText, Truck, CalendarDays, Star, Gift } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { BotonSonido } from "@/components/EscenasAbeja";
 
@@ -41,6 +41,9 @@ export function PerfilMenu({ onSalir }: { onSalir: () => void }) {
               </Link>
               <Link href="/calificaciones" onClick={() => setAbierto(false)} className={`${item} ${path === "/calificaciones" ? "text-amber-700" : "text-stone-600"}`}>
                 <Star className="h-4 w-4" /> Calificación almacén
+              </Link>
+              <Link href="/meta" onClick={() => setAbierto(false)} className={`${item} ${path === "/meta" ? "text-amber-700" : "text-stone-600"}`}>
+                <Gift className="h-4 w-4" /> Meta Navidad 🎄
               </Link>
               <Link href="/proveedores" onClick={() => setAbierto(false)} className={`${item} ${path === "/proveedores" ? "text-amber-700" : "text-stone-600"}`}>
                 <Truck className="h-4 w-4" /> Proveedores

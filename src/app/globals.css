@@ -336,3 +336,74 @@ body {
 .nd-dia { transition: transform 0.15s ease, background-color 0.25s, color 0.25s, box-shadow 0.25s; }
 .nd-dia:not(:disabled):active { transform: scale(0.9); }
 .nd-marcado { animation: cb-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+/* ===================================================================
+   Meta de diciembre: escena de Navidad
+   =================================================================== */
+.nav-fondo { background: radial-gradient(ellipse at 50% 0%, #1e3a8a 0%, #172554 40%, #0f172a 75%, #1e1b4b 100%); color: white; }
+.nav-estrella { position: absolute; border-radius: 9999px; background: #fff; box-shadow: 0 0 6px #fff; animation: nav-titilar 2.4s ease-in-out infinite; }
+@keyframes nav-titilar { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
+.nav-luna { position: absolute; right: 7%; top: 70px; font-size: 44px; filter: drop-shadow(0 0 18px rgba(253, 230, 138, 0.8)); animation: abeja-flotar 5s ease-in-out infinite; }
+
+.nav-luces { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-around; padding: 0 8px; height: 34px; border-top: 2px solid rgba(255, 255, 255, 0.15); z-index: 5; }
+.nav-foco { margin-top: 6px; width: 11px; height: 16px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; box-shadow: 0 0 12px 3px currentColor; animation: nav-foco 1.5s ease-in-out infinite alternate; }
+.nav-foco:nth-child(even) { margin-top: 12px; }
+@keyframes nav-foco { from { opacity: 1; filter: brightness(1.2); } to { opacity: 0.35; filter: brightness(0.7); box-shadow: 0 0 2px 0 currentColor; } }
+
+.nav-trineo { position: absolute; top: 44px; left: 0; display: flex; align-items: flex-end; gap: 2px; z-index: 6; white-space: nowrap; animation: nav-trineo 16s linear 1s infinite both; will-change: transform; }
+@keyframes nav-trineo {
+  0% { transform: translate(110vw, 30px) rotate(-4deg); }
+  25% { transform: translate(70vw, -6px) rotate(3deg); }
+  50% { transform: translate(30vw, 22px) rotate(-3deg); }
+  75% { transform: translate(-10vw, -4px) rotate(3deg); }
+  100% { transform: translate(-60vw, 18px) rotate(-4deg); }
+}
+.nav-jojo { position: absolute; top: -26px; left: 50%; font-size: 12px; font-weight: 800; background: #fff; color: #b91c1c; padding: 2px 8px; border-radius: 9999px; animation: nav-jojo 16s linear 1s infinite both; }
+@keyframes nav-jojo { 0%, 18% { opacity: 0; } 22%, 34% { opacity: 1; } 38%, 100% { opacity: 0; } }
+.nav-chispas { font-size: 18px; animation: nav-titilar 0.6s ease-in-out infinite; }
+
+.nav-copo { position: absolute; top: -24px; color: #fff; pointer-events: none; z-index: 4; animation-name: nav-nieve; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform; }
+@keyframes nav-nieve {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(24px, calc(var(--caida) * 0.5)) rotate(180deg); }
+  100% { transform: translate(-12px, var(--caida)) rotate(360deg); }
+}
+.nav-piso { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.85) 55%, #fff); border-radius: 50% 50% 0 0 / 30px 30px 0 0; z-index: 3; }
+.nav-arbol { position: absolute; bottom: 22px; display: inline-block; transform-origin: 50% 100%; animation: nav-arbol 3s ease-in-out infinite; }
+@keyframes nav-arbol { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+
+.nav-chip { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); backdrop-filter: blur(6px); }
+.nav-titulo {
+  background: linear-gradient(90deg, #fde68a, #fbbf24, #fff7ed, #f87171, #fde68a); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(251, 191, 36, 0.35)); animation: nav-dorado 6s linear infinite, cb-aparecer 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes nav-dorado { to { background-position: 250% 0; } }
+
+.nav-tarjeta {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 30px 60px -30px rgba(0, 0, 0, 0.6); backdrop-filter: blur(10px);
+  animation: celebra-tarjeta 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.nav-tarjeta-logro { box-shadow: inset 0 0 0 2px rgba(52, 211, 153, 0.8), 0 0 40px -6px rgba(52, 211, 153, 0.6); }
+.nav-emoji { display: inline-block; animation: celebra-emoji-latido 2.4s ease-in-out infinite; }
+.nav-pct { background: linear-gradient(180deg, #fff, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nav-pista { background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.4), 0 0 0 2px rgba(255, 255, 255, 0.15); }
+.nav-relleno {
+  position: relative; overflow: hidden; min-width: 0;
+  background: repeating-linear-gradient(-45deg, #ef4444 0 14px, #fff 14px 28px); background-size: 40px 40px;
+  box-shadow: 0 0 16px rgba(248, 113, 113, 0.7);
+  transition: width 1.8s cubic-bezier(0.22, 1, 0.36, 1); animation: nav-caramelo 1.2s linear infinite;
+}
+@keyframes nav-caramelo { to { background-position: 40px 0; } }
+.nav-brillo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), transparent 55%); }
+.nav-regalo { display: inline-block; animation: nav-regalo 1.6s ease-in-out infinite; }
+@keyframes nav-regalo { 0%, 100% { transform: rotate(-8deg) scale(1); } 50% { transform: rotate(8deg) scale(1.12); } }
+.nav-regalo-abierto { display: inline-block; animation: celebra-emoji 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) both, celebra-emoji-latido 1.2s ease-in-out 1s infinite; }
+.nav-confeti { position: absolute; top: -12px; width: 8px; height: 13px; border-radius: 2px; animation-name: nav-confeti; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes nav-confeti { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(var(--caida, 110vh)) rotate(720deg); opacity: 0.6; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-copo, .nav-trineo, .nav-jojo, .nav-confeti, .nav-foco, .nav-estrella, .nav-arbol, .nav-relleno, .nav-regalo, .nav-titulo, .nav-emoji { animation: none !important; }
+  .nav-copo, .nav-confeti, .nav-jojo { display: none; }
+}

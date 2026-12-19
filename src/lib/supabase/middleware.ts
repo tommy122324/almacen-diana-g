@@ -44,7 +44,8 @@ export async function updateSession(request: NextRequest) {
 
   // Rutas públicas que no requieren sesión.
   // "/r/" = recibo público que se envía al cliente (link con id imposible de adivinar).
-  const publicPaths = ["/login", "/registro", "/recuperar", "/auth", "/r/"];
+  // "/m/" = meta de diciembre para colaboradoras (token imposible de adivinar, solo porcentajes).
+  const publicPaths = ["/login", "/registro", "/recuperar", "/auth", "/r/", "/m/"];
   const isPublic = publicPaths.some((p) =>
     request.nextUrl.pathname.startsWith(p),
   );
