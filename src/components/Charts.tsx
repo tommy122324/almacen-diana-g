@@ -26,9 +26,9 @@ export function VentasBarChart({ data }: { data: PuntoDia[] }) {
         <YAxis tickFormatter={(v) => formatNum(v)} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={54} />
         <Tooltip formatter={(v) => formatCOP(Number(v))} labelFormatter={(l) => `Día ${l}`} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="ventas" name="Ventas" fill="#10b981" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="gastos" name="Gastos" fill="#ef4444" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="utilidad" name="Utilidad" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="ventas" name="Ventas" fill="#10b981" radius={[4, 4, 0, 0]} animationBegin={0} animationDuration={900} animationEasing="ease-out" />
+        <Bar dataKey="gastos" name="Gastos" fill="#ef4444" radius={[4, 4, 0, 0]} animationBegin={120} animationDuration={900} animationEasing="ease-out" />
+        <Bar dataKey="utilidad" name="Utilidad" fill="#f59e0b" radius={[4, 4, 0, 0]} animationBegin={240} animationDuration={900} animationEasing="ease-out" />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -46,7 +46,7 @@ export function IngresosMetodoChart({ data }: { data: { nombre: string; valor: n
         <XAxis type="number" tickFormatter={(v) => formatNum(v)} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
         <YAxis type="category" dataKey="nombre" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} width={92} />
         <Tooltip formatter={(v) => formatCOP(Number(v))} />
-        <Bar dataKey="valor" name="Ingresos" radius={[0, 4, 4, 0]}>
+        <Bar dataKey="valor" name="Ingresos" radius={[0, 4, 4, 0]} animationDuration={900} animationEasing="ease-out">
           {conValor.map((_, i) => (
             <Cell key={i} fill={COLORES[i % COLORES.length]} />
           ))}
@@ -69,9 +69,9 @@ export function ComparativoChart({
         <YAxis tickFormatter={(v) => formatNum(v)} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={54} />
         <Tooltip formatter={(v) => formatCOP(Number(v))} />
         <Legend wrapperStyle={{ fontSize: 12 }} />
-        <Bar dataKey="ventas" name="Ventas" fill="#10b981" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="gastos" name="Gastos" fill="#ef4444" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="utilidad" name="Utilidad" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+        <Bar dataKey="ventas" name="Ventas" fill="#10b981" radius={[4, 4, 0, 0]} animationBegin={0} animationDuration={900} animationEasing="ease-out" />
+        <Bar dataKey="gastos" name="Gastos" fill="#ef4444" radius={[4, 4, 0, 0]} animationBegin={120} animationDuration={900} animationEasing="ease-out" />
+        <Bar dataKey="utilidad" name="Utilidad" fill="#f59e0b" radius={[4, 4, 0, 0]} animationBegin={240} animationDuration={900} animationEasing="ease-out" />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -84,7 +84,7 @@ export function MetodosPieChart({ data }: { data: { nombre: string; valor: numbe
   return (
     <ResponsiveContainer width="100%" height={260}>
       <PieChart>
-        <Pie data={data} dataKey="valor" nameKey="nombre" cx="50%" cy="50%" outerRadius={90}>
+        <Pie data={data} dataKey="valor" nameKey="nombre" cx="50%" cy="50%" outerRadius={90} animationDuration={1000} animationEasing="ease-out">
           {data.map((_, i) => (
             <Cell key={i} fill={COLORES[i % COLORES.length]} />
           ))}

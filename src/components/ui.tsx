@@ -1,6 +1,6 @@
 "use client";
 import { clsx } from "clsx";
-import { useEffect, useRef, useState, type ReactNode, type SelectHTMLAttributes, type InputHTMLAttributes } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type SelectHTMLAttributes, type InputHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
 import { formatCOP } from "@/lib/format";
 
@@ -51,21 +51,62 @@ const TONOS = {
   sky: "text-sky-600",
 } as const;
 
-/** Número que "cuenta" hasta su valor (requestAnimationFrame, ~0,6 s). */
+/** Cierra una ventana con su animación de salida y después avisa. Uso: data-saliendo={saliendo || undefined} */
+export function useSalida(alCerrar: () => void, ms = 210) {
+  const [saliendo, setSaliendo] = useState(false);
+  const ocupado = useRef(false);
+  const cerrar = useCallback(() => {
+    if (ocupado.current) return;
+    ocupado.current = true;
+    setSaliendo(true);
+    window.setTimeout(() => {
+      ocupado.current = false;
+      setSaliendo(false);
+      alCerrar();
+    }, ms);
+  }, [alCerrar, ms]);
+  return { saliendo, cerrar };
+}
+
+/** Onda que sale desde donde se tocó el botón (solo dibujo: no interviene en el clic). */
+function onda(e: PointerEvent<HTMLButtonElement>) {
+  const el = e.currentTarget;
+  if (el.disabled || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty("--ox", `${e.clientX - r.left}px`);
+  el.style.setProperty("--oy", `${e.clientY - r.top}px`);
+  el.style.setProperty("--od", `${Math.hypot(r.width, r.height) * 2}px`);
+  try {
+    el.animate(
+      [
+        { transform: "scale(0)", opacity: 0.28 },
+        { transform: "scale(1)", opacity: 0 },
+      ],
+      { duration: 650, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::before" },
+    );
+  } catch {
+    /* navegador sin soporte: el botón funciona igual, sin onda */
+  }
+}
+
+/** Número que "cuenta" hasta su valor (requestAnimationFrame, ~0,9 s). */
 function useContador(valor: number) {
   const [v, setV] = useState(0);
   const prev = useRef(0);
   useEffect(() => {
-    const desde = prev.current;
-    prev.current = valor;
+    const desde = prev.current; // lo que se ve ahora (aunque venga a mitad de otro conteo)
     if (desde === valor) return setV(valor);
-    if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return setV(valor);
+    if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      prev.current = valor;
+      return setV(valor);
+    }
     let raf = 0;
     const t0 = performance.now();
     const paso = (t: number) => {
-      const p = Math.min(1, (t - t0) / 650);
-      const e = 1 - Math.pow(1 - p, 3);
-      setV(Math.round(desde + (valor - desde) * e));
+      const p = Math.min(1, Math.max(0, (t - t0) / 900));
+      const e = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
+      prev.current = Math.round(desde + (valor - desde) * e);
+      setV(prev.current);
       if (p < 1) raf = requestAnimationFrame(paso);
     };
     raf = requestAnimationFrame(paso);
@@ -90,9 +131,9 @@ export function StatCard({
   const mostrado = useContador(value);
   return (
     <Card className="cb-elevar group relative overflow-hidden p-4">
-      <span className="pointer-events-none absolute -right-6 -top-6 h-16 w-16 rounded-full bg-amber-100/50 transition-transform duration-500 group-hover:scale-150" />
+      <span className="pointer-events-none absolute -right-6 -top-6 h-16 w-16 rounded-full bg-amber-100/50 transition-transform duration-700 ease-out group-hover:scale-[2.2]" />
       <div className="relative text-xs font-semibold uppercase tracking-wide text-stone-400">{label}</div>
-      <div className={clsx("relative mt-1 text-2xl font-bold tabular-nums", TONOS[tone])}>{esConteo ? mostrado : formatCOP(mostrado)}</div>
+      <div className={clsx("relative mt-1 text-2xl font-bold tabular-nums", TONOS[tone])}><span key={value} className="cb-cambio">{esConteo ? mostrado : formatCOP(mostrado)}</span></div>
       {hint && <div className="relative mt-0.5 text-xs text-stone-400">{hint}</div>}
     </Card>
   );
@@ -123,9 +164,10 @@ export function Boton({
     <button
       type={type}
       onClick={onClick}
+      onPointerDown={onda}
       disabled={disabled}
       className={clsx(
-        "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all active:scale-[0.97] disabled:opacity-50",
+        "cb-onda inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-300 active:scale-[0.96] disabled:opacity-50",
         variants[variant],
         className,
       )}

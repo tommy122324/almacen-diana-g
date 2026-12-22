@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Receipt, Plus, Trash2, Pencil, Check, X, Search, FileText, Lock, ChevronDown, ChevronRight } from "lucide-react";
+import { Receipt, Plus, Trash2, Pencil, Check, X, Search, FileText, Lock, ChevronRight } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { type GastoMensual, type MetodoGasto, METODOS_GASTO, METODO_GASTO_LABEL } from "@/lib/types";
 import { formatCOP, formatFechaCorta } from "@/lib/format";
@@ -168,7 +168,7 @@ export default function GastosMensuales() {
       {/* Lista (plegable) */}
       <Card>
         <button onClick={() => setListaAbierta((v) => !v)} className="flex w-full items-center gap-2 text-left font-semibold text-stone-800">
-          {listaAbierta ? <ChevronDown className="h-4 w-4 text-stone-400" /> : <ChevronRight className="h-4 w-4 text-stone-400" />}
+          <ChevronRight className={`h-4 w-4 text-stone-400 transition-transform duration-300 ${listaAbierta ? "rotate-90" : ""}`} />
           <span>Gastos del rango</span>
           <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-semibold text-stone-500">{lista.length}</span>
         </button>

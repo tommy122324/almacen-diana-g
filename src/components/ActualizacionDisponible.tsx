@@ -46,7 +46,7 @@ export function ActualizacionDisponible() {
 
   return (
     <div className="fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 md:bottom-4">
-      <div className="flex items-center gap-3 rounded-full border border-amber-200 bg-white px-4 py-2.5 shadow-lg">
+      <div className="cb-subir flex items-center gap-3 rounded-full border border-amber-200 bg-white px-4 py-2.5 shadow-lg">
         <RefreshCw className="h-4 w-4 shrink-0 text-amber-600" />
         <span className="text-sm text-stone-700">Hay una versión nueva disponible.</span>
         <button

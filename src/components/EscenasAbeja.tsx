@@ -1,18 +1,17 @@
 "use client";
 // ─── Escenas de la abejita: bienvenida, despedida y celebraciones (con sonido) ───
-// Movimiento con CSS (offset-path / transform / opacity) y Web Animations: lo mueve la GPU.
+// Movimiento con CSS y Web Animations, solo transform/opacity: lo mueve la GPU aunque la app esté cargando datos.
 // Nada corre en segundo plano: cada escena se monta, se anima y se desmonta.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { hoyISO } from "@/lib/calc";
 import { formatCOP } from "@/lib/format";
 import { sonar, cebarAudio, sonidosActivos, setSonidosActivos, type Sonido } from "@/lib/sonidos";
-import { Abeja } from "@/components/Abeja";
+import { Abeja, FondoPanal } from "@/components/Abeja";
 
 const primerNombre = (t: string) => t.trim().split(/\s+/)[0] ?? "";
 const pocoMovimiento = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-const soportaRuta = () => typeof CSS !== "undefined" && CSS.supports?.("offset-path", "path('M 0 0 L 10 10')");
 
 /** Centro del logo visible (barra lateral en PC o encabezado en celular). */
 function centroLogo(): { x: number; y: number; el: HTMLElement | null } {
@@ -37,21 +36,10 @@ function latirLogo(el: HTMLElement | null) {
 
 /* ---------------- Piezas visuales ---------------- */
 function Panal() {
-  const celdas = [
-    { l: "8%", t: "14%", s: 46, d: "0s" },
-    { l: "82%", t: "10%", s: 34, d: "1.2s" },
-    { l: "88%", t: "62%", s: 52, d: "0.6s" },
-    { l: "12%", t: "72%", s: 38, d: "1.8s" },
-    { l: "50%", t: "86%", s: 30, d: "0.9s" },
-    { l: "64%", t: "22%", s: 24, d: "2.2s" },
-    { l: "30%", t: "8%", s: 20, d: "1.5s" },
-  ];
   return (
     <>
       <span className="escena-rayos" />
-      {celdas.map((c, i) => (
-        <span key={i} className="escena-hex" style={{ left: c.l, top: c.t, width: c.s, height: c.s * 1.1, animationDelay: c.d }} />
-      ))}
+      <FondoPanal />
     </>
   );
 }
@@ -67,7 +55,7 @@ function Letras({ texto, retraso = 0, className = "" }: { texto: string; retraso
   return (
     <span className={className} aria-label={texto}>
       {letras.map((ch, i) => (
-        <span key={i} aria-hidden className="letra" style={{ animationDelay: `${retraso + i * 0.04}s`, color: color(i) }}>
+        <span key={i} aria-hidden className="letra" style={{ animationDelay: `${retraso + i * 0.045}s, ${retraso + 1.15 + i * 0.05}s`, color: color(i) }}>
           {ch === " " ? " " : ch}
         </span>
       ))}
@@ -99,6 +87,59 @@ function Estallido({ cantidad = 14, radio = 170 }: { cantidad?: number; radio?: 
   );
 }
 
+/* ---------------- Vuelo natural ---------------- */
+type Punto = { x: number; y: number };
+const limitar = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const suavizar = (v: number) => {
+  const t = limitar(v, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const pantalla = () => ({ W: document.documentElement.clientWidth || window.innerWidth, H: window.innerHeight });
+
+/**
+ * Convierte una ruta curva en cuadros de animación: la abejita se inclina según sube o baja,
+ * se voltea hacia donde va y vibra un poco. Devuelve null si el navegador no puede medir la ruta.
+ */
+function volar(ruta: string, op: { ritmo: (t: number) => number; escala: (t: number) => number; aterriza: boolean; cuadros?: number }) {
+  try {
+    const { W, H } = pantalla();
+    const n = op.cuadros ?? 90;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", ruta);
+    const largo = path.getTotalLength();
+    if (!largo) return null;
+    const puntos: Punto[] = Array.from({ length: n + 1 }, (_, i) => {
+      const q = path.getPointAtLength(largo * limitar(op.ritmo(i / n), 0, 1));
+      return { x: q.x, y: q.y };
+    });
+    let lado = 1;
+    let cara = 1;
+    let giro = 0;
+    const cuadros: Keyframe[] = puntos.map((q, i) => {
+      const a = puntos[Math.max(0, i - 1)];
+      const b = puntos[Math.min(n, i + 1)];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const v = Math.hypot(dx, dy);
+      if (v > 0.5 && Math.abs(dx) / v > 0.25) lado = dx > 0 ? 1 : -1;
+      cara += (lado - cara) * 0.3;
+      const inclinacion = v > 0.5 ? limitar((Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI * 0.4, -30, 30) * lado : 0;
+      giro += (inclinacion - giro) * 0.22;
+      const quieta = op.aterriza ? suavizar((i / n - 0.8) / 0.2) : 0;
+      const c = cara + (1 - cara) * quieta;
+      const g = giro * (1 - quieta);
+      const e = op.escala(i / n);
+      const vibra = Math.sin(i * 0.85) * 3 * (1 - quieta);
+      return {
+        transform: `translate(${(q.x - W / 2).toFixed(1)}px, ${(q.y - H * 0.38 + vibra).toFixed(1)}px) rotate(${g.toFixed(2)}deg) scale(${(c * e).toFixed(3)}, ${e.toFixed(3)})`,
+      };
+    });
+    return { cuadros, puntos };
+  } catch {
+    return null;
+  }
+}
+
 /* ---------------- Bienvenida ---------------- */
 function rutaEntrada(W: number, H: number) {
   const p = (x: number, y: number) => `${Math.round(x)} ${Math.round(y)}`;
@@ -109,6 +150,11 @@ const T_VUELO = 2300; // llega al centro
 const T_SALIR = 4500; // empieza a irse al logo
 const T_FIN = 5300;
 
+interface Gota extends Punto {
+  tam: number;
+  seg: number;
+}
+
 export function IntroAbeja() {
   const cargado = useStore((s) => s.cargado);
   const miNombre = useStore((s) => s.miNombre);
@@ -116,7 +162,7 @@ export function IntroAbeja() {
   const negocioId = useStore((s) => s.negocioActivoId);
   const [fase, setFase] = useState<"oculto" | "vuelo" | "llego" | "sale">("oculto");
   const [guino, setGuino] = useState(false);
-  const [dim, setDim] = useState({ W: 1200, H: 800 });
+  const [gotas, setGotas] = useState<Gota[]>([]);
   const [iris, setIris] = useState({ x: 40, y: 40 });
   const abejaRef = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
@@ -129,16 +175,23 @@ export function IntroAbeja() {
     sonar("whoosh");
     const b = abejaRef.current;
     if (b) {
-      const r = b.getBoundingClientRect();
-      const dx = x - (r.left + r.width / 2);
-      const dy = y - (r.top + r.height / 2);
+      // Arranca desde donde esté (incluso si tocaron la pantalla en pleno vuelo)
+      const { W, H } = pantalla();
+      const actual = getComputedStyle(b).transform;
+      const m = actual && actual !== "none" ? new DOMMatrixReadOnly(actual) : null;
+      const cx = m?.m41 ?? 0;
+      const cy = m?.m42 ?? 0;
+      const dx = x - W / 2;
+      const dy = y - H * 0.38;
+      const lado = dx < cx ? -1 : 1;
+      b.getAnimations().forEach((a) => a.cancel());
       b.animate(
         [
-          { transform: "translate(0,0) rotate(0deg) scale(1)" },
-          { transform: `translate(${dx * 0.15}px, ${dy * 0.15 + 30}px) rotate(12deg) scale(1.05)`, offset: 0.25 },
-          { transform: `translate(${dx}px, ${dy}px) rotate(-25deg) scale(0.22)` },
+          { transform: actual === "none" ? "translate(0px, 0px)" : actual, easing: "cubic-bezier(0.3, 0, 0.6, 1)" },
+          { transform: `translate(${cx - (dx - cx) * 0.06}px, ${cy + 34}px) rotate(${-lado * 8}deg) scale(${lado * 1.08}, 1.02)`, offset: 0.28, easing: "cubic-bezier(0.5, 0, 0.4, 1)" },
+          { transform: `translate(${dx}px, ${dy}px) rotate(${lado * -18}deg) scale(${lado * 0.2}, 0.2)` },
         ],
-        { duration: 750, easing: "cubic-bezier(0.55, 0, 0.3, 1)", fill: "forwards" },
+        { duration: 760, fill: "forwards" },
       );
     }
     timers.current = [
@@ -157,7 +210,6 @@ export function IntroAbeja() {
       sessionStorage.setItem("cb-intro", "1");
     } catch {}
     if (pocoMovimiento()) return;
-    setDim({ W: window.innerWidth, H: window.innerHeight });
     setFase("vuelo");
     sonar("entrada");
     const t = timers.current;
@@ -173,11 +225,34 @@ export function IntroAbeja() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cargado]);
 
+  // El vuelo se prepara antes de pintar, así la abejita nunca aparece quieta en el centro
+  useLayoutEffect(() => {
+    const b = abejaRef.current;
+    if (fase !== "vuelo" || !b) return;
+    const { W, H } = pantalla();
+    const v = volar(rutaEntrada(W, H), {
+      ritmo: (t) => 1 - Math.pow(1 - Math.pow(t, 1.25), 2),
+      escala: (t) => 0.5 + 0.5 * suavizar(t),
+      aterriza: true,
+    });
+    b.animate(v?.cuadros ?? [{ opacity: 0, transform: "translateY(60vh) scale(0.4)" }, { opacity: 1, transform: "none" }], {
+      duration: T_VUELO,
+      easing: v ? "linear" : "cubic-bezier(0.16, 1, 0.3, 1)",
+      fill: "backwards",
+    });
+    if (v) {
+      const n = v.puntos.length - 1;
+      setGotas(
+        v.puntos
+          .map((q, i) => ({ x: q.x, y: q.y + 26 + (i % 4) * 5, tam: 6 + ((i * 7) % 5) * 1.6, seg: ((i / n) * T_VUELO) / 1000 }))
+          .filter((_, i) => i > 4 && i < n - 8 && i % 3 === 0),
+      );
+    }
+  }, [fase]);
+
   if (fase === "oculto") return null;
   const nombre = primerNombre(miNombre);
   const negocio = negocios.find((n) => n.id === negocioId)?.nombre ?? "";
-  const ruta = rutaEntrada(dim.W, dim.H);
-  const conRuta = soportaRuta();
 
   return (
     <div
@@ -187,42 +262,22 @@ export function IntroAbeja() {
     >
       <Panal />
 
-      {/* Estela de miel que sigue el vuelo */}
-      {conRuta && (
-        <svg className={`pointer-events-none absolute inset-0 ${fase !== "vuelo" ? "escena-estela-fuera" : ""}`} width={dim.W} height={dim.H} aria-hidden>
-          <defs>
-            <mask id="mascara-estela">
-              <path d={ruta} pathLength={1} className="escena-trazo" stroke="white" strokeWidth="18" fill="none" strokeLinecap="round" />
-            </mask>
-          </defs>
-          <path d={ruta} stroke="#f59e0b" strokeWidth="3.5" strokeDasharray="1 13" strokeLinecap="round" fill="none" mask="url(#mascara-estela)" opacity="0.7" />
-        </svg>
-      )}
+      {/* Gotitas de miel que va dejando el vuelo */}
+      {gotas.map((g, i) => (
+        <span key={i} className="escena-gota" style={{ left: g.x, top: g.y, width: g.tam, height: g.tam, animationDelay: `${g.seg}s` }} />
+      ))}
 
-      {fase === "vuelo" ? (
-        conRuta ? (
-          <div className="intro-ruta" style={{ offsetPath: `path('${ruta}')` } as CSSProperties}>
-            <div className="intro-inclinar">
-              <Abeja size={150} />
+      <div className="intro-centro">
+        <div ref={abejaRef} className="intro-abeja">
+          <div className={fase === "llego" ? "intro-rebote" : ""}>
+            <div className={fase === "vuelo" ? "" : "abeja-flotar"}>
+              <Abeja size={150} guino={guino} />
             </div>
           </div>
-        ) : (
-          <div className="intro-vuelo">
-            <Abeja size={150} />
-          </div>
-        )
-      ) : (
-        <div className="intro-centro">
-          <div ref={abejaRef}>
-            <div className={fase === "llego" ? "intro-rebote" : ""}>
-              <div className="abeja-flotar">
-                <Abeja size={150} guino={guino} />
-              </div>
-            </div>
-          </div>
-          {fase === "llego" && <Estallido />}
         </div>
-      )}
+        {fase === "llego" && <span className="abeja-sombra" />}
+        {fase === "llego" && <Estallido cantidad={18} radio={210} />}
+      </div>
 
       {fase !== "vuelo" && (
         <div className={`escena-texto ${fase === "sale" ? "escena-texto-sale" : ""}`}>
@@ -263,7 +318,7 @@ export function DespedidaAbeja() {
       b.animate(
         [
           { transform: `translate(${dx}px, ${dy}px) scale(0.22) rotate(-30deg)`, opacity: 0.4 },
-          { transform: "translate(0, -30px) scale(1.12) rotate(8deg)", opacity: 1, offset: 0.75 },
+          { transform: "translate(0, -22px) scale(1.1) rotate(7deg)", opacity: 1, offset: 0.7 },
           { transform: "none", opacity: 1 },
         ],
         { duration: 650, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" },
@@ -285,16 +340,20 @@ export function DespedidaAbeja() {
       window.setTimeout(() => {
         setSaluda(false);
         sonar("whoosh");
-        b?.animate(
-          [
-            { transform: "none" },
-            { transform: "translate(-6vw, 6vh) rotate(14deg) scale(1.05)", offset: 0.2 },
-            { transform: "translate(10vw, -4vh) rotate(-10deg) scale(0.9)", offset: 0.45 },
-            { transform: "translate(4vw, -22vh) rotate(20deg) scale(0.75)", offset: 0.65 },
-            { transform: "translate(75vw, -80vh) rotate(-30deg) scale(0.35)" },
-          ],
-          { duration: 900, easing: "cubic-bezier(0.5, 0, 0.6, 1)", fill: "forwards" },
-        );
+        const { W, H } = pantalla();
+        const p = (x: number, y: number) => `${Math.round(W / 2 + W * x)} ${Math.round(H * 0.38 + H * y)}`;
+        // Toma impulso, hace una vuelta en el aire y se va por la esquina
+        const v = volar(`M ${p(0, 0)} C ${p(-0.06, 0.12)} ${p(-0.2, 0.1)} ${p(-0.17, -0.05)} S ${p(0.04, -0.2)} ${p(0.08, -0.02)} S ${p(0.3, -0.05)} ${p(0.7, -0.62)}`, {
+          ritmo: (t) => Math.pow(t, 1.7),
+          escala: (t) => 1 - 0.6 * suavizar(t),
+          aterriza: false,
+          cuadros: 60,
+        });
+        b?.animate(v?.cuadros ?? [{ transform: "none" }, { transform: "translate(75vw, -80vh) rotate(-30deg) scale(0.35)" }], {
+          duration: 1020,
+          easing: v ? "linear" : "ease-in",
+          fill: "forwards",
+        });
       }, 1950),
     );
     return () => timers.forEach(clearTimeout);
@@ -371,6 +430,8 @@ function confeti(canvas: HTMLCanvasElement, cantidad: number, duracion: number, 
       vy: deArriba ? 2 + Math.random() * 3 : -(9 + Math.random() * 9),
       r: Math.random() * Math.PI,
       vr: (Math.random() - 0.5) * 0.3,
+      vmax: 3.2 + Math.random() * 3.4,
+      fase: Math.random() * Math.PI * 2,
       w: 6 + Math.random() * 6,
       h: 9 + Math.random() * 8,
       c: colores[i % colores.length],
@@ -379,16 +440,21 @@ function confeti(canvas: HTMLCanvasElement, cantidad: number, duracion: number, 
   });
   const t0 = performance.now();
   let raf = 0;
+  let antes = t0;
   const paso = (t: number) => {
     const p = (t - t0) / duracion;
+    // Cuánto tiempo pasó de verdad: va a la misma velocidad en pantallas de 60, 90 o 120 Hz
+    const f = Math.min(3, Math.max(0, (t - antes) / 16.67));
+    antes = t;
+    const roce = Math.pow(0.985, f);
     ctx.clearRect(0, 0, W, H);
     ctx.globalAlpha = p > 0.75 ? Math.max(0, (1 - p) * 4) : 1;
     for (const q of ps) {
-      q.vy += 0.3;
-      q.vx *= 0.99;
-      q.x += q.vx + Math.sin((t - t0) / 300 + q.r) * 0.4;
-      q.y += q.vy;
-      q.r += q.vr;
+      q.vy = Math.min(q.vy + 0.28 * f, q.vmax); // cae con freno del aire, como papel
+      q.vx *= roce;
+      q.x += (q.vx + Math.sin((t - t0) / 280 + q.fase) * 0.9) * f;
+      q.y += q.vy * f;
+      q.r += q.vr * f;
       ctx.fillStyle = q.c;
       if (q.circulo) {
         ctx.beginPath();
@@ -411,6 +477,8 @@ function confeti(canvas: HTMLCanvasElement, cantidad: number, duracion: number, 
 
 export function Celebraciones() {
   const [actual, setActual] = useState<Celebracion | null>(null);
+  const [saliendo, setSaliendo] = useState(false);
+  const cierre = useRef(0);
   const cola = useRef<Celebracion[]>([]);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -436,6 +504,16 @@ export function Celebraciones() {
     return () => window.removeEventListener("cb-celebrar", f);
   }, []);
 
+  /** Sale con animación y después muestra la siguiente (si hay). */
+  function irse() {
+    setSaliendo(true);
+    clearTimeout(cierre.current);
+    cierre.current = window.setTimeout(() => {
+      setSaliendo(false);
+      setActual(cola.current.shift() ?? null);
+    }, 340);
+  }
+
   useEffect(() => {
     if (!actual) return;
     const grande = GRANDE.includes(actual.tipo);
@@ -444,25 +522,30 @@ export function Celebraciones() {
     const dur = grande ? 4600 : 2700;
     let parar = () => {};
     if (canvas.current && !pocoMovimiento()) parar = confeti(canvas.current, grande ? 190 : 60, grande ? 3600 : 2000, grande);
-    const t = window.setTimeout(() => setActual(cola.current.shift() ?? null), dur);
+    const t = window.setTimeout(irse, dur - 340);
     return () => {
       clearTimeout(t);
+      clearTimeout(cierre.current);
       clearTimeout(extra);
       parar();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actual]);
 
   if (!actual) return null;
   const grande = GRANDE.includes(actual.tipo);
-  const cerrar = () => setActual(cola.current.shift() ?? null);
+  const cerrar = () => {
+    if (!saliendo) irse();
+  };
+  const sale = saliendo ? "celebra-sale" : "";
 
   if (grande) {
     return (
-      <div className="fixed inset-0 z-[90] flex items-center justify-center px-4" onClick={cerrar}>
+      <div className={`fixed inset-0 z-[90] flex items-center justify-center px-4 ${sale}`} onClick={cerrar}>
         <div className="celebra-velo absolute inset-0" />
         <span className="escena-rayos celebra-rayos" />
         <canvas ref={canvas} className="pointer-events-none absolute inset-0 h-full w-full" />
-        <div key={actual.titulo} className="celebra-tarjeta relative w-full max-w-sm rounded-[2rem] border border-amber-200 bg-white/95 px-6 pb-6 pt-14 text-center shadow-[0_30px_80px_-20px_rgba(154,52,18,0.55)] backdrop-blur">
+        <div key={actual.titulo} className="celebra-tarjeta relative w-full max-w-sm rounded-[2rem] border border-amber-200 bg-white/95 px-6 pb-6 pt-14 text-center shadow-[0_30px_80px_-20px_rgba(154,52,18,0.55)]">
           <div className="celebra-abeja-grande absolute -top-14 left-1/2">
             <div className="abeja-flotar">
               <Abeja size={110} guino />
@@ -482,11 +565,11 @@ export function Celebraciones() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[90]">
+    <div className={`pointer-events-none fixed inset-0 z-[90] ${sale}`}>
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
       <div className="celebra-caja" key={actual.titulo + actual.mensaje}>
         <div
-          className="pointer-events-auto relative flex items-center gap-3 rounded-3xl border border-amber-200 bg-white/95 px-4 py-3 shadow-[0_20px_50px_-15px_rgba(154,52,18,0.45)] backdrop-blur"
+          className="pointer-events-auto relative flex items-center gap-3 rounded-3xl border border-amber-200 bg-white/95 px-4 py-3 shadow-[0_20px_50px_-15px_rgba(154,52,18,0.45)]"
           onClick={cerrar}
         >
           <div className="celebra-abeja shrink-0">

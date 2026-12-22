@@ -10,42 +10,56 @@ const pseudo = (i: number, k: number) => {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return x - Math.floor(x);
 };
-const COPOS = Array.from({ length: 34 }, (_, i) => ({
-  left: pseudo(i, 1) * 100,
-  size: 8 + pseudo(i, 2) * 14,
-  dur: 9 + pseudo(i, 3) * 10,
-  delay: -pseudo(i, 4) * 18,
-  op: 0.45 + pseudo(i, 5) * 0.5,
-  char: i % 3 === 0 ? "❄" : "•",
-}));
-const ESTRELLAS = Array.from({ length: 22 }, (_, i) => ({ left: pseudo(i, 6) * 100, top: pseudo(i, 7) * 38, delay: pseudo(i, 8) * 3, size: 2 + pseudo(i, 9) * 3 }));
+/** Dos decimales: así el servidor y el navegador escriben exactamente el mismo estilo. */
+const red = (v: number) => Math.round(v * 100) / 100;
+// Profundidad: los copos grandes están "cerca" (caen más rápido y se ven más); los chicos, lejos
+const COPOS = Array.from({ length: 38 }, (_, i) => {
+  const cerca = pseudo(i, 2);
+  return {
+    left: red(pseudo(i, 1) * 100),
+    size: red(8 + cerca * 15),
+    dur: red(18 - cerca * 9 + pseudo(i, 3) * 3),
+    delay: red(-pseudo(i, 4) * 20),
+    vaiven: red(2.2 + pseudo(i, 10) * 2.4),
+    op: red(0.35 + cerca * 0.55),
+    char: i % 3 === 0 ? "❄" : "•",
+  };
+});
+const ESTRELLAS = Array.from({ length: 22 }, (_, i) => ({ left: red(pseudo(i, 6) * 100), top: red(pseudo(i, 7) * 38), delay: red(pseudo(i, 8) * 3), size: red(2 + pseudo(i, 9) * 3) }));
 const FOCOS = ["#ef4444", "#22c55e", "#facc15", "#3b82f6", "#ec4899"];
 
 export function EscenaNavidad({ children, completo = false }: { children: ReactNode; completo?: boolean }) {
   return (
     <div className={`nav-fondo relative overflow-hidden ${completo ? "min-h-dvh" : "rounded-[2rem]"}`} style={{ ["--caida" as string]: completo ? "110vh" : "1800px" }}>
-      {/* Cielo estrellado */}
+      {/* Aurora, cielo estrellado y una estrella fugaz */}
+      <span className="nav-aurora nav-aurora-1" aria-hidden />
+      <span className="nav-aurora nav-aurora-2" aria-hidden />
+      <span className="nav-fugaz" aria-hidden />
       {ESTRELLAS.map((e, i) => (
-        <span key={i} className="nav-estrella" style={{ left: `${e.left}%`, top: `${e.top}%`, width: e.size, height: e.size, animationDelay: `${e.delay}s` }} />
+        <span key={i} className="nav-estrella" style={{ left: `${e.left}%`, top: `${e.top}%`, width: e.size, height: e.size, animationDelay: `-${e.delay}s` }} />
       ))}
       <span className="nav-luna">🌙</span>
 
       {/* Luces de colores */}
       <div className="nav-luces">
         {Array.from({ length: 28 }, (_, i) => (
-          <span key={i} className="nav-foco" style={{ background: FOCOS[i % FOCOS.length], color: FOCOS[i % FOCOS.length], animationDelay: `${(i % 5) * 0.3}s` }} />
+          <span key={i} className="nav-foco" style={{ background: FOCOS[i % FOCOS.length], color: FOCOS[i % FOCOS.length], animationDelay: `-${red((i % 5) * 0.36)}s, -${red((i % 7) * 0.6)}s` }} />
         ))}
       </div>
 
       {/* Santa llegando en su trineo */}
       <div className="nav-trineo" aria-hidden>
-        <span className="nav-jojo">¡Jo, jo, jo!</span>
-        <span className="text-3xl sm:text-4xl">🦌</span>
-        <span className="text-3xl sm:text-4xl">🦌</span>
-        <span className="relative text-4xl sm:text-5xl">
-          🛷<span className="absolute -top-4 left-2 text-3xl sm:text-4xl">🎅</span>
-        </span>
-        <span className="nav-chispas">✨</span>
+        <div className="nav-trineo-vuelo">
+          <span className="nav-jojo">¡Jo, jo, jo!</span>
+          <span className="nav-reno text-3xl sm:text-4xl">🦌</span>
+          <span className="nav-reno text-3xl sm:text-4xl">🦌</span>
+          <span className="relative text-4xl sm:text-5xl">
+            🛷<span className="nav-santa text-3xl sm:text-4xl">🎅</span>
+          </span>
+          {[0, 0.3, 0.6].map((d) => (
+            <span key={d} className="nav-chispa" style={{ animationDelay: `-${d}s` }}>✨</span>
+          ))}
+        </div>
       </div>
 
       {/* Nieve */}
@@ -53,7 +67,7 @@ export function EscenaNavidad({ children, completo = false }: { children: ReactN
         <span
           key={i}
           className="nav-copo"
-          style={{ left: `${c.left}%`, fontSize: c.size, opacity: c.op, animationDuration: `${c.dur}s`, animationDelay: `${c.delay}s` }}
+          style={{ left: `${c.left}%`, fontSize: c.size, opacity: c.op, animationDuration: `${c.dur}s, ${c.vaiven}s`, animationDelay: `${c.delay}s, ${red(c.delay / 3)}s` }}
         >
           {c.char}
         </span>
@@ -83,8 +97,8 @@ function useContador(valor: number, retraso = 0) {
     const t = window.setTimeout(() => {
       const t0 = performance.now();
       const paso = (ahora: number) => {
-        const p = Math.min(1, (ahora - t0) / 1800);
-        const e = 1 - Math.pow(1 - p, 3);
+        const p = Math.min(1, Math.max(0, (ahora - t0) / 2200)); // al mismo ritmo que la barra
+        const e = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
         const x = ini + (valor - ini) * e;
         setV(x);
         desde.current = x;
@@ -152,8 +166,11 @@ export function BarraMeta({
 
       <div className="relative mt-5">
         <div className="nav-pista relative h-8 overflow-hidden rounded-full sm:h-10">
-          <div className="nav-relleno h-full rounded-full" style={{ width: `${ancho}%` }}>
+          <div className="nav-relleno rounded-full" style={{ transform: `translateX(${ancho - 100}%)` }}>
+            <span className="nav-rayas" />
             <span className="nav-brillo" />
+            <span className="nav-destello" />
+            {!logrado && <span className="nav-punta" />}
           </div>
           {[25, 50, 75].map((m) => (
             <span key={m} className={`absolute top-0 h-full w-px ${pct >= m ? "bg-white/60" : "bg-white/25"}`} style={{ left: `${m}%` }} />
@@ -178,7 +195,7 @@ export function BarraMeta({
         )}
       </div>
 
-      <div className={`mt-4 rounded-2xl p-3 ring-1 ring-inset ${TONO[mensaje.tono]}`}>
+      <div key={mensaje.titulo} style={{ animationDelay: `${350 + retraso}ms` }} className={`nav-mensaje mt-4 rounded-2xl p-3 ring-1 ring-inset ${TONO[mensaje.tono]}`}>
         <div className="font-extrabold">{mensaje.titulo}</div>
         <div className="mt-0.5 text-sm opacity-90">{mensaje.texto}</div>
       </div>
@@ -196,10 +213,10 @@ export function ConfetiNavidad() {
           key={i}
           className="nav-confeti"
           style={{
-            left: `${pseudo(i, 11) * 100}%`,
+            left: `${red(pseudo(i, 11) * 100)}%`,
             background: ["#ef4444", "#22c55e", "#facc15", "#fff", "#f472b6"][i % 5],
-            animationDelay: `${pseudo(i, 12) * 4}s`,
-            animationDuration: `${3 + pseudo(i, 13) * 3}s`,
+            animationDelay: `${red(pseudo(i, 12) * 4)}s, -${red(pseudo(i, 14) * 2)}s`,
+            animationDuration: `${red(3.5 + pseudo(i, 13) * 3)}s, ${red(0.8 + pseudo(i, 15) * 0.8)}s`,
           }}
         />
       ))}
@@ -215,7 +232,7 @@ export function BotonMusica({ className = "" }: { className?: string }) {
         cebarAudio();
         sonar("navidad");
       }}
-      className={`rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white ring-1 ring-white/30 backdrop-blur transition hover:bg-white/25 active:scale-95 ${className}`}
+      className={`rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white ring-1 ring-white/30 transition hover:bg-white/25 active:scale-95 ${className}`}
     >
       🔔 Jingle
     </button>

@@ -270,7 +270,7 @@ export default function Panel() {
                 <span className="tabular-nums text-stone-400">meta {formatCOP(meta.montoMeta)}</span>
               </div>
               <div className="h-3 overflow-hidden rounded-full bg-stone-100">
-                <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${progresoMeta}%` }} />
+                <div className="cb-barra h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-700" style={{ width: `${progresoMeta}%` }} />
               </div>
               <div className="mt-1 text-xs text-stone-500">{progresoMeta.toFixed(0)}% de la meta</div>
             </>

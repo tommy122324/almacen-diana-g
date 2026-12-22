@@ -29,7 +29,7 @@ const PASOS = [0, 25, 50, 75, 100];
 function Barra({ progreso, completada }: { progreso: number; completada: boolean }) {
   return (
     <div className="h-2 overflow-hidden rounded-full bg-stone-100">
-      <div className={`h-full rounded-full transition-all ${completada ? "bg-emerald-500" : "bg-amber-500"}`} style={{ width: `${progreso}%` }} />
+      <div className={`cb-barra h-full rounded-full transition-all duration-700 ${completada ? "bg-emerald-500" : "bg-amber-500"}`} style={{ width: `${progreso}%` }} />
     </div>
   );
 }

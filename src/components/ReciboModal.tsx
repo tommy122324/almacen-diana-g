@@ -15,10 +15,11 @@ import {
   copiarImagen,
   descargarBlob,
 } from "@/lib/recibo";
-import { Boton } from "@/components/ui";
+import { Boton, useSalida } from "@/components/ui";
 
 /** Vista previa del recibo + enviar por WhatsApp / descargar. */
 export function ReciboModal({ recibo, onCerrar }: { recibo: Recibo; onCerrar: () => void }) {
+  const { saliendo, cerrar } = useSalida(onCerrar);
   const negocios = useStore((s) => s.negocios);
   const config = useStore((s) => s.config);
   const negocio = negocios.find((n) => n.id === recibo.negocioId)?.nombre ?? "Almacén Diana G";
@@ -84,14 +85,14 @@ export function ReciboModal({ recibo, onCerrar }: { recibo: Recibo; onCerrar: ()
   }
 
   return (
-    <div className="cb-fondo fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-sm sm:items-center" onClick={onCerrar}>
+    <div className="cb-fondo fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 backdrop-blur-sm sm:items-center" data-saliendo={saliendo || undefined} onClick={cerrar}>
       <div className="cb-modal flex max-h-[94vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-amber-100 px-5 py-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wide text-stone-400">Recibo</div>
             <div className="text-lg font-extrabold text-stone-800">N° {numeroRecibo(recibo.numero)}</div>
           </div>
-          <button onClick={onCerrar} className="rounded-full p-2 text-stone-400 hover:bg-stone-100 hover:text-rose-500" aria-label="Cerrar">
+          <button onClick={cerrar} className="rounded-full p-2 text-stone-400 hover:bg-stone-100 hover:text-rose-500" aria-label="Cerrar">
             <X className="h-5 w-5" />
           </button>
         </div>

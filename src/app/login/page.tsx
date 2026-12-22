@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail, LogIn } from "lucide-react";
 import { login, usuarioActual } from "@/lib/auth";
 import { cebarVoz } from "@/lib/voz";
+import { Abeja, FondoPanal } from "@/components/Abeja";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,14 +39,15 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-amber-100 via-stone-50 to-amber-50 p-4">
-      <div className="w-full max-w-sm">
+      <div className="panal-fondo" aria-hidden><FondoPanal /></div>
+      <div className="relative w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="text-5xl">🐝</div>
-          <h1 className="mt-2 text-2xl font-bold text-stone-800">Almacén Diana G</h1>
-          <p className="text-sm text-stone-500">Ingresa para administrar tu negocio</p>
+          <div className="celebra-abeja relative isolate mx-auto mb-4 w-fit"><div className="abeja-flotar"><Abeja size={104} /></div><span className="abeja-sombra" /></div>
+          <h1 className="escena-sub mt-2 text-2xl font-bold text-stone-800">Almacén Diana G</h1>
+          <p className="escena-sub text-sm text-stone-500" style={{ animationDelay: "0.1s" }}>Ingresa para administrar tu negocio</p>
         </div>
 
-        <form onSubmit={entrar} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-lg">
+        <form onSubmit={entrar} className="cb-modal space-y-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-lg">
           <div>
             <label className="mb-1 block text-xs font-medium text-stone-500">Correo</label>
             <div className="relative">
@@ -85,12 +87,12 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-600">{error}</p>}
+          {error && <p className="cb-negar rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-600">{error}</p>}
 
           <button
             type="submit"
             disabled={cargando}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600 disabled:opacity-60"
+            className="cb-brillo flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-sm font-semibold text-white shadow-sm transition active:scale-[0.97] hover:bg-amber-600 disabled:opacity-60"
           >
             <LogIn className="h-4 w-4" /> {cargando ? "Entrando…" : "Entrar"}
           </button>

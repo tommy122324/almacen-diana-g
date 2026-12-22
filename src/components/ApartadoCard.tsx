@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Trash2, Phone, ChevronDown, ChevronUp, ChevronRight, CircleDollarSign, Pencil, Check, X, Package, ClipboardList, PackageCheck, RotateCcw, MessageCircle, MapPin, ReceiptText, Loader2 } from "lucide-react";
+import { Trash2, Phone, ChevronDown, ChevronRight, CircleDollarSign, Pencil, Check, X, Package, ClipboardList, PackageCheck, RotateCcw, MessageCircle, MapPin, ReceiptText, Loader2 } from "lucide-react";
 import { useStore, abonadoDe, saldoDe } from "@/lib/store";
 import { METODOS, METODO_LABEL, type Apartado, type MetodoPago } from "@/lib/types";
 import { formatCOP, formatFechaCorta } from "@/lib/format";
@@ -47,7 +47,7 @@ export function ListaPlegable({
   return (
     <div>
       <button onClick={() => setAbierto((v) => !v)} className="mb-2 flex w-full items-center gap-2 text-sm font-semibold text-stone-700">
-        {abierto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        <ChevronRight className={`h-4 w-4 transition-transform duration-300 ${abierto ? "rotate-90" : ""}`} />
         {titulo} ({items.length})
       </button>
       {abierto &&
@@ -302,7 +302,7 @@ export function ApartadoCard({ apartado, onEliminar, puedeAdmin, onEntregado }: 
             <span className="text-stone-500">de {formatCOP(apartado.valorTotal)}</span>
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-stone-100">
-            <div className={`h-full rounded-full transition-all duration-700 ease-out ${completado ? "bg-emerald-500" : "bg-amber-500"}`} style={{ width: `${progreso}%` }} />
+            <div className={`cb-barra h-full rounded-full transition-all duration-700 ease-out ${completado ? "bg-emerald-500" : "bg-amber-500"}`} style={{ width: `${progreso}%` }} />
           </div>
           <div className="mt-1.5 flex justify-between text-sm">
             <span className="text-stone-400">{progreso.toFixed(0)}%</span>
@@ -338,7 +338,7 @@ export function ApartadoCard({ apartado, onEliminar, puedeAdmin, onEntregado }: 
       {apartado.abonos.length > 0 && (
         <div className="mt-3 border-t border-stone-100 pt-2">
           <button onClick={() => setAbierto((v) => !v)} className="flex items-center gap-1 text-xs font-medium text-stone-500 hover:text-amber-700">
-            {abierto ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-300 ${abierto ? "rotate-180" : ""}`} />
             {apartado.abonos.length} abono(s)
           </button>
           {abierto && (

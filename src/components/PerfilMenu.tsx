@@ -27,13 +27,13 @@ export function PerfilMenu({ onSalir }: { onSalir: () => void }) {
     <div className="relative" ref={ref}>
       <button
         onClick={() => setAbierto((v) => !v)}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-700 transition hover:bg-amber-200"
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-700 transition hover:bg-amber-200 active:scale-90"
         aria-label="Perfil"
       >
         <User className="h-5 w-5" />
       </button>
       {abierto && (
-        <div className="absolute right-0 top-11 z-40 w-48 overflow-hidden rounded-xl border border-stone-200 bg-white py-1 shadow-lg">
+        <div className="cb-menu absolute right-0 top-11 z-40 w-48 overflow-hidden rounded-xl border border-stone-200 bg-white py-1 shadow-lg">
           {esAdmin && (
             <>
               <Link href="/recibos" onClick={() => setAbierto(false)} className={`${item} ${path === "/recibos" ? "text-amber-700" : "text-stone-600"}`}>

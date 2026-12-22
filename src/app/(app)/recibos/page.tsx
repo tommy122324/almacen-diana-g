@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ReceiptText, Search, X, Plus, ChevronDown, ChevronRight, Send, AlertTriangle, Trash2, Check, FileText, Phone, Loader2, Star, Trophy, Pencil } from "lucide-react";
+import { ReceiptText, Search, X, Plus, ChevronRight, Send, AlertTriangle, Trash2, Check, FileText, Phone, Loader2, Star, Trophy, Pencil } from "lucide-react";
 import Link from "next/link";
 import { suscribirRecibos } from "@/lib/realtime";
 import { useStore } from "@/lib/store";
@@ -203,7 +203,7 @@ export default function Recibos() {
       {/* Recibo manual */}
       <Card>
         <button onClick={() => setFormAbierto((v) => !v)} className="flex w-full items-center gap-2 text-left">
-          {formAbierto ? <ChevronDown className="h-4 w-4 text-stone-500" /> : <ChevronRight className="h-4 w-4 text-stone-500" />}
+          <ChevronRight className={`h-4 w-4 text-stone-500 transition-transform duration-300 ${formAbierto ? "rotate-90" : ""}`} />
           <Plus className="h-4 w-4 text-amber-600" />
           <span className="font-semibold text-stone-800">Crear recibo de una venta ya registrada</span>
         </button>

@@ -327,7 +327,7 @@ export function AnalisisInteligente() {
                     <span>Proyección: {pctMeta.toFixed(0)}%</span>
                   </div>
                   <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-white">
-                    <div className={`h-full rounded-full bg-gradient-to-r ${coloresMeta[estadoMeta].barra}`} style={{ width: `${Math.min(100, pctMeta)}%` }} />
+                    <div className={`cb-barra h-full rounded-full bg-gradient-to-r ${coloresMeta[estadoMeta].barra}`} style={{ width: `${Math.min(100, pctMeta)}%` }} />
                   </div>
                   <p className={`mt-2 text-sm font-semibold ${coloresMeta[estadoMeta].texto}`}>{coloresMeta[estadoMeta].msg}</p>
                   {a.faltante > 0 ? (

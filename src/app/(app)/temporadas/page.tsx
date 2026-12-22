@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { addDays, format, parseISO } from "date-fns";
-import { CalendarDays, Loader2, PackageSearch, TrendingUp, Wallet, ChevronDown, ChevronRight } from "lucide-react";
+import { CalendarDays, Loader2, PackageSearch, TrendingUp, Wallet, ChevronRight } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ventasPorDia } from "@/lib/proveedores";
 import { proximasTemporadas, estadoTemporada, temporadaAnioAnterior, temporadasDelAnio, type Temporada } from "@/lib/temporadas";
@@ -125,7 +125,7 @@ export default function Temporadas() {
       {pasadas.length > 0 && (
         <div>
           <button onClick={() => setVerPasadas((v) => !v)} className="flex items-center gap-1 text-sm font-semibold text-stone-500">
-            {verPasadas ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />} Cómo te fue este año ({pasadas.length})
+            <ChevronRight className={`h-4 w-4 transition-transform duration-300 ${verPasadas ? "rotate-90" : ""}`} /> Cómo te fue este año ({pasadas.length})
           </button>
           {verPasadas && (
             <div className="mt-3 grid gap-3 md:grid-cols-2">

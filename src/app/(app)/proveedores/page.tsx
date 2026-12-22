@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Truck, Plus, X, Phone, Pencil, Trash2, ChevronDown, ChevronRight, AlertTriangle, Loader2, ClipboardList, Wallet, Check } from "lucide-react";
+import { Truck, Plus, X, Phone, Pencil, Trash2, ChevronRight, AlertTriangle, Loader2, ClipboardList, Wallet, Check } from "lucide-react";
 import { useStore } from "@/lib/store";
 import * as pv from "@/lib/proveedores";
 import { METODOS, METODO_LABEL, type MetodoPago } from "@/lib/types";
@@ -308,7 +308,7 @@ function TarjetaProveedor({
           <span className={`block font-bold ${saldo ? (vencido ? "text-rose-600" : "text-amber-700") : "text-emerald-600"}`}>{formatCOP(saldo)}</span>
           {vencido && <span className="text-[11px] font-semibold text-rose-600">Vencido</span>}
         </span>
-        {abierto ? <ChevronDown className="h-5 w-5 text-stone-400" /> : <ChevronRight className="h-5 w-5 text-stone-400" />}
+        <ChevronRight className={`h-5 w-5 text-stone-400 transition-transform duration-300 ${abierto ? "rotate-90" : ""}`} />
       </button>
 
       {abierto && (
@@ -355,7 +355,7 @@ function TarjetaProveedor({
           {pagadas.length > 0 && (
             <div>
               <button onClick={() => setVerPagadas((v) => !v)} className="flex items-center gap-1 text-sm font-medium text-stone-500">
-                {verPagadas ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />} Pagadas ({pagadas.length})
+                <ChevronRight className={`h-4 w-4 transition-transform duration-300 ${verPagadas ? "rotate-90" : ""}`} /> Pagadas ({pagadas.length})
               </button>
               {verPagadas && (
                 <div className="mt-2 space-y-2">

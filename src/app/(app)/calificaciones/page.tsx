@@ -152,7 +152,7 @@ export default function Calificaciones() {
                       {n} <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                     </span>
                     <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-stone-100">
-                      <span className="block h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style={{ width: `${lista.length ? (c / lista.length) * 100 : 0}%` }} />
+                      <span className="cb-barra block h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style={{ width: `${lista.length ? (c / lista.length) * 100 : 0}%` }} />
                     </span>
                     <span className="w-8 text-right text-xs text-stone-500">{c}</span>
                   </button>

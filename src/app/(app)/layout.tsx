@@ -17,6 +17,7 @@ import { EstadoConexion } from "@/components/EstadoConexion";
 import { SincronizadorOffline } from "@/components/SincronizadorOffline";
 import { ActualizacionDisponible } from "@/components/ActualizacionDisponible";
 import { SaludoBienvenida } from "@/components/SaludoBienvenida";
+import { CargandoAbeja } from "@/components/Abeja";
 import { IntroAbeja, DespedidaAbeja, Celebraciones, VigilanteLogros, BotonSonido, DURACION_DESPEDIDA } from "@/components/EscenasAbeja";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -85,9 +86,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (!hydrated || !storeHydrated || !autorizado || (cargando && !cargado)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-stone-50">
-        <div className="animate-bounce text-4xl">🐝</div>
-        <div className="text-sm text-stone-400">Cargando tu negocio…</div>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#fdf8f1]">
+        <CargandoAbeja texto="Cargando tu negocio…" />
       </div>
     );
   }

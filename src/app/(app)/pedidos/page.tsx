@@ -13,7 +13,7 @@ import type { Recibo } from "@/lib/types";
 import { avisar, avisarFalta, confirmarEliminar } from "@/lib/alerta";
 import { exportarPedidosPDF, exportarPedidosPorLugarPDF } from "@/lib/export";
 import { MoneyInput } from "@/components/MoneyInput";
-import { Card, Boton, StatCard, Input, Field, Chip, Select, inputCls } from "@/components/ui";
+import { Card, Boton, StatCard, Input, Field, Chip, Select, inputCls, useSalida } from "@/components/ui";
 import { ApartadoCard, ListaPlegable, confirmarBorrarApartado } from "@/components/ApartadoCard";
 
 const SIN = ""; // columna "Sin lugar"
@@ -80,6 +80,7 @@ export default function Pedidos() {
   const [extras, setExtras] = useState<string[]>([]);
   const [nuevoLugar, setNuevoLugar] = useState("");
   const [abiertoId, setAbiertoId] = useState<string | null>(null);
+  const { saliendo, cerrar: cerrarDetalle } = useSalida(() => setAbiertoId(null));
   const [arrastrando, setArrastrando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
   const [editandoCol, setEditandoCol] = useState<string | null>(null);
@@ -444,10 +445,10 @@ export default function Pedidos() {
 
       {/* Detalle del pedido (abonos, conseguir, entregar, editar) */}
       {abierto && (
-        <div className="cb-fondo fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 backdrop-blur-sm sm:items-center" onClick={() => setAbiertoId(null)}>
+        <div className="cb-fondo fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 backdrop-blur-sm sm:items-center" data-saliendo={saliendo || undefined} onClick={cerrarDetalle}>
           <div className="cb-modal max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex justify-end">
-              <button onClick={() => setAbiertoId(null)} className="rounded-full bg-white p-1.5 text-stone-500 shadow hover:text-rose-500" aria-label="Cerrar">
+              <button onClick={cerrarDetalle} className="rounded-full bg-white p-1.5 text-stone-500 shadow hover:text-rose-500" aria-label="Cerrar">
                 <X className="h-5 w-5" />
               </button>
             </div>

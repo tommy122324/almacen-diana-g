@@ -28,13 +28,13 @@ export function BusinessSelector() {
       >
         <Store className="h-4 w-4 text-amber-600" />
         <span className="flex-1 truncate font-semibold text-stone-800">{activo?.nombre ?? "Sin negocio"}</span>
-        <ChevronDown className="h-4 w-4 text-stone-400" />
+        <ChevronDown className={`h-4 w-4 text-stone-400 transition-transform duration-300 ${abierto ? "rotate-180" : ""}`} />
       </button>
 
       {abierto && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setAbierto(false)} />
-          <div className="absolute left-0 right-0 z-20 mt-1 rounded-xl border border-stone-200 bg-white p-1 shadow-lg">
+          <div style={{ ["--origen" as string]: "top center" }} className="cb-menu absolute left-0 right-0 z-20 mt-1 rounded-xl border border-stone-200 bg-white p-1 shadow-lg">
             {negocios.map((n) => (
               <button
                 key={n.id}
